@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Bing Daily Portrait</string>
+    <string name="tab_today">Today</string>
+    <string name="tab_settings">Settings</string>
+    <string name="set_wallpaper">Set wallpaper</string>
+    <string name="random_one">Surprise me</string>
+    <string name="refresh_list">Refresh</string>
+    <string name="auto_change">Daily auto change</string>
+    <string name="recent_16_days">Last 16 days</string>
+    <string name="loading">Loading…</string>
+    <string name="network_error">Could not reach Bing. Check your connection and retry.</string>
+    <string name="applying">Applying…</string>
+    <string name="about_title">About and copyright</string>
+    <string name="about_text">Open source under the MIT License. No ads, no analytics, no tracking.\n\nImages come from the Bing daily homepage feed. All rights belong to Microsoft and the respective photographers. For personal wallpaper use only.\n\nAuto change uses WorkManager plus a date-based catch-up check. If the system delays a scheduled run, opening the app applies the missed wallpaper automatically.</string>
+    <string name="ok">Got it</string>
+    <string name="target_section">Apply to</string>
+    <string name="target_both">Home and lock screen</string>
+    <string name="target_system">Home screen only</string>
+    <string name="target_lock">Lock screen only</string>
+    <string name="schedule_section">Daily update time</string>
+    <string name="wifi_only">Wi-Fi only</string>
+    <string name="wifi_only_summary">Skip background downloads on metered mobile data</string>
+    <string name="random_mode">Random from last 16 days</string>
+    <string name="random_mode_summary">Off uses the latest Bing image. On picks randomly from the last 16 days.</string>
+    <string name="vertical_bias">Vertical framing bias</string>
+    <string name="vertical_bias_summary">Only applies when top or bottom must be cropped: left keeps the sky, right keeps the foreground</string>
+    <string name="bias_top">Top</string>
+    <string name="bias_center">Center</string>
+    <string name="bias_bottom">Bottom</string>
+    <string name="source_note">Portrait source: Bing serves landscape images by default, but appending _1080x1920.jpg to the image base URL returns a native portrait edition (verified on 16 recent days). This app downloads the native portrait edition and crops to your exact screen ratio. If a portrait edition is missing, it falls back to the UHD landscape image.</string>
+    <string name="perm_note">Battery restrictions: For punctual background updates on heavily customized Android skins, allow auto-start and set battery usage to Unrestricted for this app. A built-in catch-up check also applies missed wallpapers when you open the app.</string>
+    <string name="pick_time">Daily update time</string>
+    <string name="cancel">Cancel</string>
+    <string name="confirm">OK</string>
+    <string name="summary_auto_on">Daily at %1$s · %2$s</string>
+    <string name="summary_auto_off">Manual mode · Target: %1$s</string>
+    <string name="msg_applied">Wallpaper updated</string>
+    <string name="msg_apply_failed">Failed: %1$s</string>
+    <string name="msg_no_image">No images available yet</string>
+    <string name="today_badge">Today</string>
+</resources>

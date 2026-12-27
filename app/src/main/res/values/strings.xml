@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">必应每日壁纸</string>
+    <string name="tab_today">今日</string>
+    <string name="tab_settings">设置</string>
+    <string name="set_wallpaper">设为壁纸</string>
+    <string name="random_one">随机换一张</string>
+    <string name="refresh_list">刷新列表</string>
+    <string name="auto_change">每日自动更换</string>
+    <string name="recent_16_days">最近 16 天精选</string>
+    <string name="loading">加载中…</string>
+    <string name="network_error">获取必应图片失败，请检查网络后重试</string>
+    <string name="applying">正在应用…</string>
+    <string name="about_title">关于与版权说明</string>
+    <string name="about_text">代码以 MIT 协议开源，无广告、无统计、无追踪。\n\n壁纸图片来自 Microsoft Bing 每日精选，图片版权归微软及原摄影师所有，仅供个人桌面与锁屏使用，请勿用于商业用途。\n\n自动更换使用 WorkManager 定时任务并配合日期补偿：若因关机或后台限制错过设定时间，下次打开应用时会自动补换今日壁纸。</string>
+    <string name="ok">知道了</string>
+    <string name="target_section">应用位置</string>
+    <string name="target_both">桌面与锁屏</string>
+    <string name="target_system">仅桌面</string>
+    <string name="target_lock">仅锁屏</string>
+    <string name="schedule_section">自动更换时间</string>
+    <string name="wifi_only">仅在 Wi-Fi 下下载</string>
+    <string name="wifi_only_summary">开启后移动数据下不会后台下载新壁纸</string>
+    <string name="random_mode">从最近 16 天随机换</string>
+    <string name="random_mode_summary">关闭则每天优先换必应当日新图；开启后每天从近 16 天图库随机挑选</string>
+    <string name="vertical_bias">竖向构图重心</string>
+    <string name="vertical_bias_summary">仅在屏幕比例需要上下裁切时生效：向左保留上方天空，向右保留下方前景</string>
+    <string name="bias_top">偏上</string>
+    <string name="bias_center">居中</string>
+    <string name="bias_bottom">偏下</string>
+    <string name="source_note">竖屏说明：必应官方每日图接口默认提供横屏，但支持拼接 _1080x1920.jpg 原生竖版后缀（实测近 16 天 100% 命中）。本应用优先下载官方竖版并适配你屏幕的真实像素比例，若某日竖版缺失则自动回退 4K 原图裁切。</string>
+    <string name="perm_note">国产系统后台限制：若希望后台准点自动更换，请在系统设置中允许本应用「自启动」并将电池策略设为「无限制」。App 内置日期补偿机制，即使后台任务被延迟，打开 App 也会自动补齐。</string>
+    <string name="pick_time">选择每日更新时间</string>
+    <string name="cancel">取消</string>
+    <string name="confirm">确定</string>
+    <string name="summary_auto_on">每天 %1$s 自动更换 · %2$s</string>
+    <string name="summary_auto_off">手动模式 · 当前应用位置：%1$s</string>
+    <string name="msg_applied">壁纸设置成功</string>
+    <string name="msg_apply_failed">设置失败：%1$s</string>
+    <string name="msg_no_image">暂时没有可用图片</string>
+    <string name="today_badge">今日精选</string>
+</resources>

@@ -1,0 +1,551 @@
+package io.github.chaniug.bingdaily.ui
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Wallpaper
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import io.github.chaniug.bingdaily.R
+import io.github.chaniug.bingdaily.data.AppSettings
+import io.github.chaniug.bingdaily.data.BingImage
+import io.github.chaniug.bingdaily.data.WallpaperTarget
+import io.github.chaniug.bingdaily.work.SchedulePlanner
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BingDailyApp(viewModel: MainViewModel = viewModel()) {
+    val state by viewModel.uiState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var showAbout by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.message?.id) {
+        val msg = state.message ?: return@LaunchedEffect
+        val text = if (msg.arg.isNotEmpty()) {
+            context.getString(msg.resId, msg.arg)
+        } else {
+            context.getString(msg.resId)
+        }
+        viewModel.consumeMessage()
+        scope.launch { snackbarHostState.showSnackbar(text) }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.app_name)) },
+                actions = {
+                    IconButton(onClick = { showAbout = true }) {
+                        Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.about_title))
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = tab == 0,
+                    onClick = { tab = 0 },
+                    icon = { Icon(Icons.Outlined.Wallpaper, contentDescription = null) },
+                    label = { Text(stringResource(R.string.tab_today)) },
+                )
+                NavigationBarItem(
+                    selected = tab == 1,
+                    onClick = { tab = 1 },
+                    icon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
+                    label = { Text(stringResource(R.string.tab_settings)) },
+                )
+            }
+        },
+    ) { innerPadding ->
+        Box(modifier = Modifier.padding(innerPadding).fillMaxSize()) {
+            if (tab == 0) {
+                TodayScreen(state = state, viewModel = viewModel)
+            } else {
+                SettingsScreen(settings = state.settings, viewModel = viewModel)
+            }
+        }
+    }
+
+    if (showAbout) {
+        AlertDialog(
+            onDismissRequest = { showAbout = false },
+            title = { Text(stringResource(R.string.about_title)) },
+            text = { Text(stringResource(R.string.about_text)) },
+            confirmButton = {
+                TextButton(onClick = { showAbout = false }) {
+                    Text(stringResource(R.string.ok))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun TodayScreen(state: MainUiState, viewModel: MainViewModel) {
+    val selected = state.selectedImage
+    val settings = state.settings
+    val targetLabel = when (settings.target) {
+        WallpaperTarget.BOTH -> stringResource(R.string.target_both)
+        WallpaperTarget.SYSTEM -> stringResource(R.string.target_system)
+        WallpaperTarget.LOCK -> stringResource(R.string.target_lock)
+    }
+    val summary = if (settings.autoChangeEnabled) {
+        stringResource(
+            R.string.summary_auto_on,
+            SchedulePlanner.formatTime(settings.hour, settings.minute),
+            targetLabel,
+        )
+    } else {
+        stringResource(R.string.summary_auto_off, targetLabel)
+    }
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        item {
+            Card(
+                shape = RoundedCornerShape(28.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(330.dp),
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    if (selected != null) {
+                        AsyncImage(
+                            model = selected.portraitUrl,
+                            contentDescription = selected.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = Color.Black.copy(alpha = 0.38f),
+                            modifier = Modifier.align(Alignment.TopStart).padding(14.dp),
+                        ) {
+                            Text(
+                                text = if (selected == state.images.firstOrNull()) {
+                                    stringResource(R.string.today_badge) + " · " + selected.startDate
+                                } else {
+                                    selected.startDate
+                                },
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            )
+                        }
+                    } else {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            if (state.loading) {
+                                CircularProgressIndicator()
+                            } else {
+                                TextButton(onClick = { viewModel.loadImages() }) {
+                                    Text(stringResource(R.string.network_error))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = selected?.title ?: stringResource(R.string.loading),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!selected?.copyright.isNullOrBlank()) {
+                    Text(
+                        text = selected?.copyright.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        item {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = { viewModel.applySelected() },
+                    enabled = !state.applying && selected != null,
+                    modifier = Modifier.weight(1.15f).height(50.dp),
+                    shape = CircleShape,
+                ) {
+                    if (state.applying) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text(stringResource(R.string.set_wallpaper), maxLines = 1)
+                    }
+                }
+                OutlinedButton(
+                    onClick = { viewModel.randomAndApply() },
+                    enabled = !state.applying,
+                    modifier = Modifier.weight(1f).height(50.dp),
+                    shape = CircleShape,
+                ) {
+                    Text(stringResource(R.string.random_one), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+
+        item {
+            AutoChangeSwitchCard(
+                settings = settings,
+                summary = summary,
+                onToggle = { viewModel.setAutoEnabled(it) },
+            )
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.recent_16_days), style = MaterialTheme.typography.titleSmall)
+                TextButton(onClick = { viewModel.loadImages() }) {
+                    Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.refresh_list), style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
+
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(state.images, key = { it.key }) { img ->
+                    ThumbnailItem(
+                        image = img,
+                        selected = img.key == selected?.key,
+                        onClick = { viewModel.selectImage(img.key) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThumbnailItem(image: BingImage, selected: Boolean, onClick: () -> Unit) {
+    val scale by animateFloatAsState(
+        targetValue = if (selected) 1f else 0.94f,
+        animationSpec = tween(durationMillis = 180),
+        label = "thumbScale",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        animationSpec = tween(durationMillis = 180),
+        label = "thumbBorder",
+    )
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier
+            .size(width = 86.dp, height = 150.dp)
+            .graphicsLayer(scaleX = scale, scaleY = scale)
+            .clickable(onClick = onClick)
+            .border(width = 2.5.dp, color = borderColor, shape = RoundedCornerShape(18.dp)),
+    ) {
+        AsyncImage(
+            model = image.portraitUrl,
+            contentDescription = image.title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+@Composable
+private fun AutoChangeSwitchCard(
+    settings: AppSettings,
+    summary: String,
+    onToggle: (Boolean) -> Unit,
+) {
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.auto_change), style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = settings.autoChangeEnabled, onCheckedChange = onToggle)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsScreen(
+    settings: AppSettings,
+    viewModel: MainViewModel,
+) {
+    var showTimePicker by remember { mutableStateOf(false) }
+    var biasSlider by remember(settings.verticalBias) { mutableStateOf(settings.verticalBias) }
+
+    val targetLabel = when (settings.target) {
+        WallpaperTarget.BOTH -> stringResource(R.string.target_both)
+        WallpaperTarget.SYSTEM -> stringResource(R.string.target_system)
+        WallpaperTarget.LOCK -> stringResource(R.string.target_lock)
+    }
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        item {
+            Card(shape = RoundedCornerShape(24.dp)) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text(stringResource(R.string.target_section), style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(6.dp))
+                    WallpaperTarget.entries.forEach { option ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { viewModel.setTarget(option) }
+                                .padding(vertical = 6.dp),
+                        ) {
+                            RadioButton(
+                                selected = settings.target == option,
+                                onClick = { viewModel.setTarget(option) },
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = when (option) {
+                                    WallpaperTarget.BOTH -> stringResource(R.string.target_both)
+                                    WallpaperTarget.SYSTEM -> stringResource(R.string.target_system)
+                                    WallpaperTarget.LOCK -> stringResource(R.string.target_lock)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            AutoChangeSwitchCard(
+                settings = settings,
+                summary = if (settings.autoChangeEnabled) {
+                    stringResource(
+                        R.string.summary_auto_on,
+                        SchedulePlanner.formatTime(settings.hour, settings.minute),
+                        targetLabel,
+                    )
+                } else {
+                    stringResource(R.string.summary_auto_off, targetLabel)
+                },
+                onToggle = { viewModel.setAutoEnabled(it) },
+            )
+        }
+
+        item {
+            Card(shape = RoundedCornerShape(24.dp)) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { showTimePicker = true },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(stringResource(R.string.schedule_section), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            text = SchedulePlanner.formatTime(settings.hour, settings.minute),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    SettingSwitchRow(
+                        title = stringResource(R.string.wifi_only),
+                        subtitle = stringResource(R.string.wifi_only_summary),
+                        checked = settings.wifiOnly,
+                        onCheckedChange = { viewModel.setWifiOnly(it) },
+                    )
+                    SettingSwitchRow(
+                        title = stringResource(R.string.random_mode),
+                        subtitle = stringResource(R.string.random_mode_summary),
+                        checked = settings.randomMode,
+                        onCheckedChange = { viewModel.setRandomMode(it) },
+                    )
+                }
+            }
+        }
+
+        item {
+            Card(shape = RoundedCornerShape(24.dp)) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text(stringResource(R.string.vertical_bias), style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(6.dp))
+                    Slider(
+                        value = biasSlider,
+                        onValueChange = { biasSlider = it },
+                        onValueChangeFinished = { viewModel.setVerticalBias(biasSlider) },
+                        valueRange = 0f..1f,
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(stringResource(R.string.bias_top), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.bias_center), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.bias_bottom), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.vertical_bias_summary),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        item {
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.source_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.perm_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+
+    if (showTimePicker) {
+        val timeState = rememberTimePickerState(
+            initialHour = settings.hour,
+            initialMinute = settings.minute,
+            is24Hour = true,
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text(stringResource(R.string.pick_time)) },
+            text = {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    TimePicker(state = timeState)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.setSchedule(timeState.hour, timeState.minute)
+                    showTimePicker = false
+                }) {
+                    Text(stringResource(R.string.confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun SettingSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable { onCheckedChange(!checked) }.padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
