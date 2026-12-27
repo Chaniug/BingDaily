@@ -73,4 +73,17 @@ class SchedulePlannerTest {
         assertEquals("07:05", SchedulePlanner.formatTime(7, 5))
         assertEquals("23:59", SchedulePlanner.formatTime(23, 59))
     }
+
+    @Test
+    fun exactlyAtTargetTimeIsAllowedToCompensate() {
+        assertTrue(
+            SchedulePlanner.shouldCompensateToday(
+                lastAppliedDate = "2026-12-26",
+                today = "2026-12-27",
+                nowLocalTime = LocalTime.of(7, 0),
+                targetHour = 7,
+                targetMinute = 0,
+            )
+        )
+    }
 }

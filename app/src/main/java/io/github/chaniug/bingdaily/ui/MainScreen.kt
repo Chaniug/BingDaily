@@ -1,5 +1,9 @@
 package io.github.chaniug.bingdaily.ui
 
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -55,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,8 +74,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import io.github.chaniug.bingdaily.R
@@ -85,19 +92,25 @@ import kotlinx.coroutines.launch
 fun BingDailyApp(viewModel: MainViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var showAbout by remember { mutableStateOf(false) }
 
+    LifecycleResumeEffect(Unit) {
+        viewModel.onAppResumed()
+        onPauseOrDispose { }
+    }
+
+    val msg = state.message
+    val messageText = if (msg != null) {
+        if (msg.arg.isNotEmpty()) stringResource(msg.resId, msg.arg) else stringResource(msg.resId)
+    } else {
+        null
+    }
+
     LaunchedEffect(state.message?.id) {
-        val msg = state.message ?: return@LaunchedEffect
-        val text = if (msg.arg.isNotEmpty()) {
-            context.getString(msg.resId, msg.arg)
-        } else {
-            context.getString(msg.resId)
-        }
+        val text = messageText ?: return@LaunchedEffect
         viewModel.consumeMessage()
         scope.launch { snackbarHostState.showSnackbar(text) }
     }
@@ -135,7 +148,7 @@ fun BingDailyApp(viewModel: MainViewModel = viewModel()) {
             if (tab == 0) {
                 TodayScreen(state = state, viewModel = viewModel)
             } else {
-                SettingsScreen(settings = state.settings, viewModel = viewModel)
+                SettingsScreen(state = state, viewModel = viewModel)
             }
         }
     }
@@ -268,6 +281,19 @@ private fun TodayScreen(state: MainUiState, viewModel: MainViewModel) {
         }
 
         item {
+            OutlinedButton(
+                onClick = { viewModel.applyTodayLatest() },
+                enabled = !state.applying,
+                modifier = Modifier.fillMaxWidth().height(46.dp),
+                shape = CircleShape,
+            ) {
+                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.apply_today_latest), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+
+        item {
             AutoChangeSwitchCard(
                 settings = settings,
                 summary = summary,
@@ -364,11 +390,12 @@ private fun AutoChangeSwitchCard(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingsScreen(
-    settings: AppSettings,
+    state: MainUiState,
     viewModel: MainViewModel,
 ) {
+    val settings = state.settings
     var showTimePicker by remember { mutableStateOf(false) }
-    var biasSlider by remember(settings.verticalBias) { mutableStateOf(settings.verticalBias) }
+    var biasSlider by remember(settings.verticalBias) { mutableFloatStateOf(settings.verticalBias) }
 
     val targetLabel = when (settings.target) {
         WallpaperTarget.BOTH -> stringResource(R.string.target_both)
@@ -461,6 +488,13 @@ private fun SettingsScreen(
         }
 
         item {
+            ReliabilityCard(
+                exactAlarmAllowed = state.exactAlarmAllowed,
+                batteryOptimizationIgnored = state.batteryOptimizationIgnored,
+            )
+        }
+
+        item {
             Card(shape = RoundedCornerShape(24.dp)) {
                 Column(modifier = Modifier.padding(18.dp)) {
                     Text(stringResource(R.string.vertical_bias), style = MaterialTheme.typography.titleSmall)
@@ -527,6 +561,99 @@ private fun SettingsScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun ReliabilityCard(
+    exactAlarmAllowed: Boolean,
+    batteryOptimizationIgnored: Boolean,
+) {
+    val context = LocalContext.current
+    val packageUri = "package:${context.packageName}".toUri()
+
+    fun openExactAlarmSettings() {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri)
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri)
+        }
+        try {
+            context.startActivity(intent)
+        } catch (_: Exception) {
+            try {
+                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri))
+            } catch (_: Exception) {
+                // 系统设置页不可用时静默忽略
+            }
+        }
+    }
+
+    @SuppressLint("BatteryLife")
+    fun openBatteryOptimizationSettings() {
+        try {
+            context.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri))
+        } catch (_: Exception) {
+            try {
+                context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            } catch (_: Exception) {
+                try {
+                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri))
+                } catch (_: Exception) {
+                    // 系统设置页不可用时静默忽略
+                }
+            }
+        }
+    }
+
+    Card(shape = RoundedCornerShape(24.dp)) {
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.reliability_section), style = MaterialTheme.typography.titleSmall)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.exact_alarm_title), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = stringResource(if (exactAlarmAllowed) R.string.exact_alarm_on else R.string.exact_alarm_off),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (exactAlarmAllowed) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                    )
+                }
+                if (!exactAlarmAllowed) {
+                    TextButton(onClick = { openExactAlarmSettings() }) {
+                        Text(stringResource(R.string.exact_alarm_action))
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.battery_whitelist_title), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = stringResource(
+                            if (batteryOptimizationIgnored) R.string.battery_whitelist_on else R.string.battery_whitelist_off,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (!batteryOptimizationIgnored) {
+                    TextButton(onClick = { openBatteryOptimizationSettings() }) {
+                        Text(stringResource(R.string.battery_whitelist_action))
+                    }
+                }
+            }
+        }
     }
 }
 

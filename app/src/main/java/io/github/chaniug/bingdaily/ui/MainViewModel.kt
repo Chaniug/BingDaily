@@ -1,6 +1,7 @@
 package io.github.chaniug.bingdaily.ui
 
 import android.app.Application
+import android.os.PowerManager
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,6 +12,7 @@ import io.github.chaniug.bingdaily.data.BingRepository
 import io.github.chaniug.bingdaily.data.SettingsRepository
 import io.github.chaniug.bingdaily.data.WallpaperTarget
 import io.github.chaniug.bingdaily.wallpaper.WallpaperActions
+import io.github.chaniug.bingdaily.work.ExactAlarmScheduler
 import io.github.chaniug.bingdaily.work.WorkScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +35,8 @@ data class MainUiState(
     val loadFailed: Boolean = false,
     val applying: Boolean = false,
     val settings: AppSettings = AppSettings(),
+    val exactAlarmAllowed: Boolean = true,
+    val batteryOptimizationIgnored: Boolean = true,
     val message: UiMessage? = null,
 ) {
     val selectedImage: BingImage?
@@ -55,12 +59,49 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         loadImages()
-        // 后台定时任务错过时，打开应用做日期补偿
+        refreshReliabilityStatus()
+        // 后台定时任务错过时，打开应用做日期补偿并确保调度已同步
         viewModelScope.launch(Dispatchers.IO) {
+            val s = settingsRepo.current()
+            if (s.autoChangeEnabled) {
+                WorkScheduler.applySchedule(appContext, true, s.hour, s.minute, s.wifiOnly)
+            }
             val caughtUp = runCatching { actions.runStartupCatchUpIfNeeded() }.getOrDefault(false)
             if (caughtUp) {
                 postMessage(R.string.msg_applied)
             }
+        }
+    }
+
+    /** 从系统设置页返回或回到前台时刷新权限状态，并补齐精确闹钟排程 */
+    fun onAppResumed() {
+        refreshReliabilityStatus()
+        viewModelScope.launch(Dispatchers.IO) {
+            val s = settingsRepo.current()
+            if (s.autoChangeEnabled) {
+                ExactAlarmScheduler.scheduleNext(appContext, s.hour, s.minute)
+            }
+        }
+    }
+
+    fun refreshReliabilityStatus() {
+        val exactAllowed = ExactAlarmScheduler.canScheduleExact(appContext)
+        val pm = appContext.getSystemService(PowerManager::class.java)
+        val batteryIgnored = try {
+            pm?.isIgnoringBatteryOptimizations(appContext.packageName) ?: true
+        } catch (_: Exception) {
+            true
+        }
+        _uiState.update {
+            it.copy(exactAlarmAllowed = exactAllowed, batteryOptimizationIgnored = batteryIgnored)
+        }
+    }
+
+    fun applyTodayLatest() {
+        runApplying {
+            val todayImage = actions.applyTodayLatest()
+            _uiState.update { st -> st.copy(selectedKey = todayImage.key) }
+            postMessage(R.string.msg_applied)
         }
     }
 
@@ -159,6 +200,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun updateAndSyncSchedule(block: suspend () -> Unit) {
         viewModelScope.launch {
             block()
+            refreshReliabilityStatus()
             val s = settingsRepo.current()
             WorkScheduler.applySchedule(appContext, s.autoChangeEnabled, s.hour, s.minute, s.wifiOnly)
             if (s.autoChangeEnabled) {

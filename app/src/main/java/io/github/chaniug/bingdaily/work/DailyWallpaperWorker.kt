@@ -3,6 +3,7 @@ package io.github.chaniug.bingdaily.work
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import io.github.chaniug.bingdaily.wallpaper.AutoRunMode
 import io.github.chaniug.bingdaily.wallpaper.AutoTaskResult
 import io.github.chaniug.bingdaily.wallpaper.WallpaperActions
 
@@ -13,8 +14,9 @@ class DailyWallpaperWorker(
 
     override suspend fun doWork(): Result {
         val force = inputData.getBoolean(KEY_FORCE, false)
+        val mode = if (force) AutoRunMode.FORCE else AutoRunMode.CATCH_UP
         val actions = WallpaperActions(applicationContext)
-        return when (actions.runAutoTask(force)) {
+        return when (actions.runAutoTask(mode = mode)) {
             AutoTaskResult.Success,
             AutoTaskResult.SkippedAlreadyApplied -> Result.success()
 
@@ -24,5 +26,6 @@ class DailyWallpaperWorker(
 
     companion object {
         const val KEY_FORCE: String = "force"
+        const val KEY_ONLY_AFTER_TIME: String = "only_after_time"
     }
 }

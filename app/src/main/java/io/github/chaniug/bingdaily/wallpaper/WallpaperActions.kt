@@ -17,6 +17,17 @@ sealed class AutoTaskResult {
     data object RetryLater : AutoTaskResult()
 }
 
+enum class AutoRunMode {
+    /** 精确闹钟到点触发：只要自动开关开启就换，不被「今天手动换过壁纸」拦截 */
+    SCHEDULED_ALARM,
+
+    /** 补漏 / 失败重试 / 开 App 补偿：今天已换过或未到设定时间则跳过，避免重复覆盖 */
+    CATCH_UP,
+
+    /** 显式强制执行：不检查开关与日期 */
+    FORCE,
+}
+
 class WallpaperActions(
     private val context: Context,
     private val settingsRepo: SettingsRepository = SettingsRepository(context),
@@ -25,6 +36,14 @@ class WallpaperActions(
 ) {
     suspend fun applySpecific(image: BingImage) {
         applyImage(image, settingsRepo.current(), SchedulePlanner.todayString())
+    }
+
+    /** 一键回到今日最新：拉取必应今日第 1 张并立即设为壁纸 */
+    suspend fun applyTodayLatest(): BingImage {
+        val todayImage = bingRepo.fetchRecent(1).firstOrNull()
+            ?: throw IOException("No Bing image available for today")
+        applySpecific(todayImage)
+        return todayImage
     }
 
     /** 随机换一张；网络不可用时自动回退到本地已缓存的原图，保证离线也能换。返回应用后的标识。 */
@@ -45,13 +64,29 @@ class WallpaperActions(
         return cached.nameWithoutExtension
     }
 
-    suspend fun runAutoTask(force: Boolean): AutoTaskResult {
+    suspend fun runAutoTask(mode: AutoRunMode): AutoTaskResult {
         val settings = settingsRepo.current()
         val today = SchedulePlanner.todayString()
 
-        if (!force) {
-            if (settings.lastAppliedDate == today) return AutoTaskResult.SkippedAlreadyApplied
-            if (!settings.autoChangeEnabled) return AutoTaskResult.SkippedAlreadyApplied
+        when (mode) {
+            AutoRunMode.SCHEDULED_ALARM -> {
+                if (!settings.autoChangeEnabled) return AutoTaskResult.SkippedAlreadyApplied
+            }
+            AutoRunMode.CATCH_UP -> {
+                if (settings.lastAppliedDate == today) return AutoTaskResult.SkippedAlreadyApplied
+                if (!settings.autoChangeEnabled) return AutoTaskResult.SkippedAlreadyApplied
+                if (!SchedulePlanner.shouldCompensateToday(
+                        lastAppliedDate = settings.lastAppliedDate,
+                        today = today,
+                        nowLocalTime = LocalTime.now(ZoneId.systemDefault()),
+                        targetHour = settings.hour,
+                        targetMinute = settings.minute,
+                    )
+                ) {
+                    return AutoTaskResult.SkippedAlreadyApplied
+                }
+            }
+            AutoRunMode.FORCE -> Unit
         }
 
         return try {
@@ -64,6 +99,8 @@ class WallpaperActions(
 
             applyImage(chosen, settings, today)
             AutoTaskResult.Success
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
             // 网络失败时尝试用本地缓存换一张，避免当天完全断更
             val cached: File? = WallpaperCache.findOtherCachedFile(context, settings.lastAppliedKey)
@@ -93,7 +130,7 @@ class WallpaperActions(
             targetMinute = settings.minute,
         )
         if (!need) return false
-        return runAutoTask(force = false) is AutoTaskResult.Success
+        return runAutoTask(AutoRunMode.CATCH_UP) is AutoTaskResult.Success
     }
 
     private suspend fun applyImage(image: BingImage, settings: AppSettings, date: String) {

@@ -12,7 +12,7 @@
     <string name="network_error">Could not reach Bing. Check your connection and retry.</string>
     <string name="applying">Applying…</string>
     <string name="about_title">About and copyright</string>
-    <string name="about_text">Open source under the MIT License. No ads, no analytics, no tracking.\n\nImages come from the Bing daily homepage feed. All rights belong to Microsoft and the respective photographers. For personal wallpaper use only.\n\nAuto change uses WorkManager plus a date-based catch-up check. If the system delays a scheduled run, opening the app applies the missed wallpaper automatically.</string>
+    <string name="about_text">Open source under the MIT License. No ads, no analytics, no tracking.\n\nImages come from the Bing daily homepage feed. All rights belong to Microsoft and the respective photographers. For personal wallpaper use only.\n\nAuto change uses a daily exact alarm that applies the wallpaper directly inside the wake-up window, with zero background polling. One-time retry or opening the app covers missed runs. By default only the home screen wallpaper is changed, leaving your lock screen untouched.</string>
     <string name="ok">Got it</string>
     <string name="target_section">Apply to</string>
     <string name="target_both">Home and lock screen</string>
@@ -29,7 +29,7 @@
     <string name="bias_center">Center</string>
     <string name="bias_bottom">Bottom</string>
     <string name="source_note">Portrait source: Bing serves landscape images by default, but appending _1080x1920.jpg to the image base URL returns a native portrait edition (verified on 16 recent days). This app downloads the native portrait edition and crops to your exact screen ratio. If a portrait edition is missing, it falls back to the UHD landscape image.</string>
-    <string name="perm_note">Battery restrictions: For punctual background updates on heavily customized Android skins, allow auto-start and set battery usage to Unrestricted for this app. A built-in catch-up check also applies missed wallpapers when you open the app.</string>
+    <string name="perm_note">Background reliability: Uses a single daily exact alarm and applies the wallpaper directly in the wake-up window, with zero background polling and no sound. By default only the home screen is changed. For best stability, enable Exact alarm, Battery Unrestricted, and Auto-start.</string>
     <string name="pick_time">Daily update time</string>
     <string name="cancel">Cancel</string>
     <string name="confirm">OK</string>
@@ -39,4 +39,14 @@
     <string name="msg_apply_failed">Failed: %1$s</string>
     <string name="msg_no_image">No images available yet</string>
     <string name="today_badge">Today</string>
+    <string name="apply_today_latest">Back to today\'s latest wallpaper</string>
+    <string name="reliability_section">On-time scheduling &amp; battery</string>
+    <string name="exact_alarm_title">Exact alarm permission</string>
+    <string name="exact_alarm_on">Granted · Will wake right on time</string>
+    <string name="exact_alarm_off">Not granted · Using relaxed wake-up (may be delayed)</string>
+    <string name="exact_alarm_action">Enable</string>
+    <string name="battery_whitelist_title">Battery optimization whitelist</string>
+    <string name="battery_whitelist_on">Unrestricted · Background runs are protected</string>
+    <string name="battery_whitelist_off">Not whitelisted · Allow background activity recommended</string>
+    <string name="battery_whitelist_action">Set unrestricted</string>
 </resources>

@@ -24,7 +24,7 @@ enum class WallpaperTarget(val prefValue: String) {
 
     companion object {
         fun fromPref(value: String?): WallpaperTarget =
-            entries.firstOrNull { it.prefValue == value } ?: BOTH
+            entries.firstOrNull { it.prefValue == value } ?: SYSTEM
     }
 }
 
@@ -32,7 +32,7 @@ data class AppSettings(
     val autoChangeEnabled: Boolean = false,
     val hour: Int = 7,
     val minute: Int = 0,
-    val target: WallpaperTarget = WallpaperTarget.BOTH,
+    val target: WallpaperTarget = WallpaperTarget.SYSTEM,
     val wifiOnly: Boolean = false,
     val randomMode: Boolean = false,
     val verticalBias: Float = 0.5f,

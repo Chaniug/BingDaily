@@ -24,7 +24,7 @@ object BingUrls {
     fun archiveUrl(idx: Int = 0, count: Int = 8, host: String = DEFAULT_HOST): String {
         require(idx >= 0) { "idx must be >= 0" }
         require(count in 1..8) { "Bing API returns at most 8 items per page" }
-        return "$host/HPImageArchive.aspx?format=js&idx=$idx&n=$count"
+        return "$host/HPImageArchive.aspx?format=js&idx=$idx&n=$count&mkt=zh-CN&setlang=zh-Hans"
     }
 
     fun portraitUrl(urlbase: String, host: String = DEFAULT_HOST): String =

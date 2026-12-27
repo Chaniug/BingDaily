@@ -52,7 +52,7 @@ class BingParserAndUrlsTest {
     @Test
     fun archiveUrlUsesPagedParameters() {
         assertEquals(
-            "https://cn.bing.com/HPImageArchive.aspx?format=js&idx=8&n=8",
+            "https://cn.bing.com/HPImageArchive.aspx?format=js&idx=8&n=8&mkt=zh-CN&setlang=zh-Hans",
             BingUrls.archiveUrl(idx = 8, count = 8),
         )
     }
