@@ -1,69 +1,102 @@
-# BingDaily
+<p align="center">
+  <img src="docs/banner.png" alt="BingDaily Banner" width="860" />
+</p>
 
-[简体中文](README.md) | English
+<p align="center">
+  <a href="https://github.com/Chaniug/BingDaily/actions/workflows/ci.yml"><img src="https://github.com/Chaniug/BingDaily/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
+  <a href="https://developer.android.com"><img src="https://img.shields.io/badge/Platform-Android%208.0%2B-brightgreen.svg" alt="Platform: Android 8.0+" /></a>
+  <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/UI-Jetpack%20Compose-7F52FF.svg" alt="Jetpack Compose" /></a>
+  <a href="https://github.com/Chaniug/BingDaily/releases"><img src="https://img.shields.io/github/v/release/Chaniug/BingDaily?label=Release&color=0284C7" alt="Release" /></a>
+</p>
 
-A tiny, clean, open-source Android app that sets **native portrait Bing daily wallpapers** to your home and/or lock screen automatically.
+<p align="center">
+  <a href="README.md">简体中文</a> · <b>English</b>
+</p>
 
-- **License**: MIT License for code (no ads, no analytics, no tracking SDKs)
-- **Minimum SDK**: Android 8.0 (API 26)
-- **Stack**: Kotlin, Jetpack Compose Material 3, WorkManager, DataStore, Coil, OkHttp
+<p align="center">
+  A clean, battery-friendly, open-source Android app that sets Bing's official <b>native portrait</b> wallpapers automatically.<br/>
+  Home screen by default (never touches your lock screen) · Zero background polling · No ads, no tracking
+</p>
 
-## How it gets real portrait wallpapers
+<p align="center">
+  <a href="https://github.com/Chaniug/BingDaily/releases/latest"><img src="https://img.shields.io/badge/Download%20APK-GitHub%20Releases-1f883d?style=for-the-badge&logo=android&logoColor=white" alt="Download APK" /></a>
+</p>
 
-Bing's well-known daily archive endpoint only lists landscape images (`_1920x1080.jpg`). This project verified the undocumented resolution suffix behavior before implementation:
+## ✨ Screenshots
 
-1. **Metadata**: `https://cn.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8`
-   - `n` is capped at 8 per request. Requesting `idx=8&n=8` fetches days 9–16. The app merges both pages into a 16-day gallery.
-2. **Native portrait URL**: Appending `_1080x1920.jpg` directly after `urlbase` (e.g. `/th?id=OHR.xxx`) returns **1080×1920 native portrait compositions** (specifically framed for mobile, not a blind center crop of the landscape shot). Verified 16/16 hits over the latest 16 days.
-   - Higher native portrait suffixes such as `_1440x2560` or `_2160x3840` were tested and do not exist.
-3. **Region parameter note**: Under domestic Chinese network conditions, Bing ignores `mkt`, `cc`, and language cookies for this feed. Rather than shipping a fake market switcher, the app uses the fastest domestic endpoint (`cn.bing.com`) directly. The host is injectable in `BingRepository` for developers.
-4. **Exact screen-ratio fitting**: Official portrait images are 16:9 (1080×1920), while modern phones are often 20:9. `CropCalculator` computes a center-crop rectangle from the device's real physical resolution, producing a distortion-free, borderless bitmap. Vertical framing bias is adjustable.
-5. **Double fallback**:
-   - If a portrait URL ever fails, it automatically falls back to `_UHD.jpg` (3840×2160) cropped locally.
-   - Downloaded originals are cached privately (up to 40 files). Offline days can still rotate through cached images.
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/today.jpg" alt="Today screen" width="260" /><br/>
+      <sub><b>Today · Native portrait feed</b><br/>Titles, random pick & back-to-today shortcut</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/settings.jpg" alt="Settings screen" width="260" /><br/>
+      <sub><b>Settings · Home screen by default</b><br/>Material You theme, exact alarm & battery controls</sub>
+    </td>
+  </tr>
+</table>
 
-## Features
+## 🌟 Highlights
 
-- **Static wallpaper mode** (not a running Live Wallpaper): writes via `WallpaperManager.setStream`, so **Material You wallpaper colors update natively** and battery drain is minimal.
-- **Target selection**: Home + Lock (default), Home only, or Lock only.
-- **Reliable daily scheduling**:
-  - WorkManager periodic task aligned to your chosen time of day (default 07:00).
-  - **Date-based catch-up**: if a scheduled run is missed because of power-off, airplane mode, or OEM battery killers, opening the app checks `lastAppliedDate` and immediately applies today's wallpaper once.
-  - Never re-applies the same wallpaper twice on the same day.
-- **16-day gallery**: swipe thumbnails to preview and apply on confirmation to avoid accidental changes.
-- **Subtle motion**: thumbnail selection uses only a gentle color transition and 0.94 → 1.0 scale.
+| Feature | Details |
+| :--- | :--- |
+| 📱 **True native portrait** | Fetches Bing's `_1080x1920.jpg` portrait compositions instead of cropping landscape photos; pixel-exact fit for tall screens with vertical framing bias |
+| ⏰ **On-time, zero polling** | Runs directly inside the exact-alarm wake-up window; no periodic background tasks, no resident service, no sound or notification spam |
+| 🖼️ **Home screen first** | Defaults to **Home screen only** so your personal lock screen wallpaper is never overwritten |
+| 🌏 **Chinese market feed** | Locks `mkt=zh-CN` via `cn.bing.com` for consistent `ZH-CN` images and Chinese descriptions |
+| 🖼️ **16-day gallery + quick reset** | Browse the last 16 days and apply selectively; one tap on "Back to today's latest" restores today's image |
+| 🔒 **Minimal & private** | MIT licensed, no photo/gallery permissions, static wallpaper API (`setStream`), offline rotation from cached originals |
 
-## Permissions
+## ⬇️ Download
 
-Only three permissions are declared by the app itself:
-- `INTERNET`
-- `ACCESS_NETWORK_STATE`
-- `SET_WALLPAPER`
+Grab the latest `BingDaily-vX.Y.Z.apk` from [**GitHub Releases**](https://github.com/Chaniug/BingDaily/releases/latest).
 
-WorkManager and AndroidX automatically merge `RECEIVE_BOOT_COMPLETED`, `WAKE_LOCK`, `FOREGROUND_SERVICE`, and a private `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` into the final APK (verified via `aapt2` on the built APK). Wallpaper jobs run in a few seconds without a persistent foreground notification. No photo or storage permissions are needed.
+- **Android 8.0 (API 26)+** required.
+- Official Releases signed with the project's release key can be updated in place. Mixing them with a local Debug-signed build requires uninstalling first due to signature mismatch.
 
-## Build (run each gate separately)
+<details>
+<summary><b>🔍 How native portrait images work</b></summary>
 
-Requires **JDK 17** and Android SDK Platform 35.
+Bing's standard homepage endpoint serves landscape images by default. Verified behavior:
+
+1. Metadata: `https://cn.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=zh-CN&setlang=zh-Hans` (max `n=8` per page; `idx=0` + `idx=8` merged into a 16-day gallery).
+2. Portrait URL: append `_1080x1920.jpg` to `urlbase` to get an official portrait composition (`_1440x2560` etc. do not exist).
+3. Fallbacks: falls back to `_UHD.jpg` if a portrait is missing, and falls back to private cached images (up to 40) when offline.
+
+</details>
+
+<details>
+<summary><b>🔐 Permissions & OEM background settings (Honor / Xiaomi / etc.)</b></summary>
+
+5 permissions declared: `INTERNET`, `ACCESS_NETWORK_STATE`, `SET_WALLPAPER`, `SCHEDULE_EXACT_ALARM`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`. No gallery/storage access and no persistent foreground notification.
+
+**OEM tip (verified on Honor MagicOS)**: OEM "Auto manage" battery modes may perform a full `Force Stop` in the background, which **cancels scheduled alarms**. To ensure daily delivery:
+
+1. In system **App launch management / Startup manager**, switch this app to **Manual management** and enable **Auto-start** and **Run in background**.
+2. Enable **Exact alarm** and set battery usage to **Unrestricted** from the app's Settings card.
+
+Swiping the app away from recents is totally fine afterwards (the alarm wakes it up cold). Avoid manually tapping **Force Stop** in system app info, which revokes alarm scheduling until you reopen the app.
+
+</details>
+
+<details>
+<summary><b>🛠️ Build, CI & Signing</b></summary>
+
+Stack: Kotlin 2.5.0 · AGP 9.5.3 · Gradle 9.9.4 · Compose Material 3. Requires **JDK 17–25** and Android SDK **Platform 37**.
 
 ```bash
-./gradlew :app:assembleDebug
-./gradlew :app:testDebugUnitTest
-./gradlew :app:lintDebug
+./gradlew :app:assembleRelease :app:testDebugUnitTest :app:lintDebug
 ```
 
-## CI and Releases
+- `ci.yml` runs `assembleDebug`, `testDebugUnitTest`, and `lintDebug` on every push/PR.
+- `release.yml` builds signed release APKs via manual workflow dispatch or `v*` tags, publishing a GitHub Release with changelog highlights and SHA-256 checksums.
+- Signing secrets (optional, falls back to debug signing): `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
 
-- `.github/workflows/ci.yml`: three parallel jobs (`assembleDebug`, `testDebugUnitTest`, `lintDebug`).
-- `.github/workflows/release.yml` (`Build APK / Release`): can be triggered either manually (**Actions → Build APK / Release → Run workflow**, download the APK from the run page **Artifacts**) or by pushing a `v*` tag (additionally publishes a permanent GitHub Release via the official `gh` CLI).
+</details>
 
-Optional signing secrets (`Settings → Secrets and variables → Actions`):
-- `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`
+## 📜 License & Copyright
 
-Without them, the workflow signs with the debug key so the APK is still directly installable.
-
-## Copyright
-
-- Code is licensed under the [MIT License](LICENSE).
-- Wallpaper images are copyrighted by Microsoft and their respective photographers and are **not** covered by MIT. Personal wallpaper use only. No Bing images are bundled in this repository or APK.
-- Unofficial project, not affiliated with Microsoft.
+- Source code is released under the [MIT License](LICENSE) (see [NOTICE](NOTICE)).
+- Wallpaper images are copyrighted by Microsoft Bing and their photographers, **not** covered by MIT, for personal wallpaper use only. No images are bundled in this repo or APK. Unofficial project, not affiliated with Microsoft.

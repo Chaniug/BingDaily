@@ -1,0 +1,13 @@
+BingDaily NOTICE
+================
+
+Wallpaper images fetched by this application come from Microsoft Bing and are
+copyrighted by Microsoft and their respective photographers. They are NOT covered
+by the MIT License and are provided for personal wallpaper use only.
+This repository and its releases do NOT bundle any Bing wallpaper image files.
+
+---
+
+本应用拉取的壁纸图片来源于 Microsoft Bing，版权归微软及对应摄影师所有，
+不适用本仓库的 MIT 开源许可，仅供个人桌面与锁屏壁纸使用。
+本代码仓库及 Release 安装包均不内置任何必应壁纸图片文件。

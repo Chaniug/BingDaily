@@ -1,78 +1,117 @@
-# BingDaily（必应每日竖屏壁纸）
+<p align="center">
+  <img src="docs/banner.png" alt="BingDaily - 必应每日竖屏壁纸" width="860" />
+</p>
 
-[English](README_EN.md) | 简体中文
+<p align="center">
+  <a href="https://github.com/Chaniug/BingDaily/actions/workflows/ci.yml"><img src="https://github.com/Chaniug/BingDaily/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
+  <a href="https://developer.android.com"><img src="https://img.shields.io/badge/Platform-Android%208.0%2B-brightgreen.svg" alt="Platform: Android 8.0+" /></a>
+  <a href="https://developer.android.com/jetpack/compose"><img src="https://img.shields.io/badge/UI-Jetpack%20Compose-7F52FF.svg" alt="Jetpack Compose" /></a>
+  <a href="https://github.com/Chaniug/BingDaily/releases"><img src="https://img.shields.io/github/v/release/Chaniug/BingDaily?label=Release&color=0284C7" alt="Release" /></a>
+</p>
 
-一个轻量、干净、纯静态壁纸模式的 Android 开源小工具：**每天自动从必应获取官方原生竖屏精选壁纸**并设置到桌面/锁屏。
+<p align="center">
+  <b>简体中文</b> · <a href="README_EN.md">English</a>
+</p>
 
-- **代码协议**：MIT License（无广告、无统计、无追踪 SDK、零第三方内嵌网页）
-- **最低系统**：Android 8.0（minSdk 26），覆盖几乎所有在用手机
-- **UI 技术栈**：Kotlin + Jetpack Compose Material 3（支持 Android 12+ Material You 动态取色主题）
+<p align="center">
+  一款<b>克制、省电、颜值在线</b>的开源安卓壁纸工具：每天自动换上必应官方<b>原生竖屏</b>精选壁纸。<br/>
+  默认只换桌面不破坏锁屏 · 平时零后台驻留与轮询 · 无广告、无统计、无追踪
+</p>
 
-## 为什么它能拿到「真竖屏」必应壁纸？
+<p align="center">
+  <a href="https://github.com/Chaniug/BingDaily/releases/latest"><img src="https://img.shields.io/badge/下载最新%20APK-GitHub%20Releases-1f883d?style=for-the-badge&logo=android&logoColor=white" alt="下载最新 APK" /></a>
+</p>
 
-必应主页壁纸广为人知的接口默认只返回横屏图（1920x1080），直接拿来当手机壁纸会被裁得面目全非。本项目在实现前对接口做了实际抓包验证，结论如下：
+## ✨ 界面预览
 
-1. **元数据接口**：`https://cn.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8`
-   - 单页 `n` 最大返回 8 条；传 `idx=8&n=8` 可以继续翻第 9~16 天。本项目把两页合并去重，提供**最近 16 天图库**。
-2. **官方原生竖版后缀**：把返回的 `urlbase`（例如 `/th?id=OHR.GreenlandAurora_ZH-CN4310467098`）直接拼上 `_1080x1920.jpg`：
-   - 实测最近 **16 天 16/16 全部返回 1080×1920**（三个参数组合批量验证 **24/24 命中**）。
-   - 它不是把横图暴力截一条，而是必应专门给移动端准备的**原生竖构图**版本（天空、主体、水面层次完整）。
-   - 更高清的原生竖版后缀（如 `_1440x2560`、`_2160x3840`）实测不存在，因此官方竖版上限为 1080×1920。
-3. **地区参数避坑**：实测在当前国内网络环境下，`mkt` / `cc` 甚至语言 Cookie 都不会改变下发的地区（固定下发中国区图）。所以本应用**不做假的“地区切换”开关**，直接固定用国内直连最快的 `cn.bing.com`（图片 host 在代码中支持注入，方便二次开发）。
-4. **细长屏像素级适配**：官方竖版是 16:9（1080×1920），而现代手机多是 19.5:9 / 20:9（如 1080×2400）。本应用读取设备真实物理像素，按 `CropCalculator` 计算中心裁切框后精确缩放，**不拉伸、不留黑边**，并支持调整竖向构图重心（偏上保留天空 / 居中 / 偏下保留前景）。
-5. **双重回退兜底**：
-   - 线上兜底：若某日原生竖版意外 404，自动回退下载 `_UHD.jpg`（4K 横图）按屏幕比例居中裁切。
-   - 断网兜底：已下载过的原图会缓存在私有目录（上限 40 张自动清理），断网或必应接口波动时也能正常换壁纸。
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/today.jpg" alt="今日精选界面" width="260" /><br/>
+      <sub><b>今日精选 · 官方原生竖屏直出</b><br/>中文标题、随机换一张、一键回到今日最新</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/settings.jpg" alt="设置界面" width="260" /><br/>
+      <sub><b>设置 · 默认只换桌面</b><br/>Material You 动态取色，精确闹钟与电池白名单引导</sub>
+    </td>
+  </tr>
+</table>
 
-## 功能特性
+## 🌟 核心亮点
 
-- **静态壁纸模式**（非 Live Wallpaper 常驻引擎）：通过 `WallpaperManager.setStream` 直接写入系统壁纸，**Material You 壁纸取色原生自动跟随**，无动态壁纸常驻耗电。
-- **应用位置可选（桌面优先，不破坏锁屏）**：**仅桌面（默认）** / 桌面与锁屏 / 仅锁屏。默认只更换桌面壁纸，绝不覆盖你自己设置的锁屏壁纸，除非手动选择。
-- **每日自动更换（极简零空转）**：
-  - **精确闹钟窗口内直跑**（`AlarmManager.setExactAndAllowWhileIdle`）：每天一次到点唤醒（默认 07:00），在系统授予的唤醒窗口内直接完成下载与换壁纸（正常数秒完成），**平时零后台进程、零周期轮询**。未授予精确闹钟权限时自动降级唤醒并在设置页提示一键开启。
-  - **按需一次性补偿**：仅当闹钟执行超时、网络失败或设备关机错过时，才交给一次性 WorkManager 任务在联网后重试；打开 App 时也会做日期补偿检查（`lastAppliedDate` 判重）。开机或 App 覆盖更新会自动重排闹钟，无周期后台任务。
-  - **到点与补偿分离判重**：**到点闹钟**只要开关开启就会执行（即使当天手动换过壁纸，到设定时间仍按约定换当日精选，也方便你随时设时间测试）；**补漏与失败重试任务**才按 `lastAppliedDate` 判重，今天已换则跳过，避免补偿链路反复覆盖。
-- **中文市场内容**：接口显式锁定 `mkt=zh-CN`，稳定返回必应中国区中文标题、版权说明与 `ZH-CN` 每日竖版壁纸，不受网络出口地区或系统语言影响。
-- **最近 16 天画廊 + 一键回到今日**：横滑切换预览，点一下选中再点「设为壁纸」；换用了 5 天前的旧图后，点「回到今日最新壁纸」即可一键切回并应用今日最新第 1 张。
-- **随机换一张**：手动点「随机换一张」从最近 16 天挑一张（自动排除当前正在用的那张）；也可在设置中开启「从最近 16 天随机换」作为每日策略。
-- **克制的微动效**：缩略图选中态只有颜色过渡与 0.94 → 1.0 的轻微缩放，没有花哨动效。
+| 特性 | 说明 |
+| :--- | :--- |
+| 📱 **原生真竖屏壁纸** | 直接拉取必应 `_1080x1920.jpg` 官方竖版构图，不暴力裁横图；按设备真实物理像素精确适配细长屏，不拉伸、不留黑边 |
+| ⏰ **到点静默换新** | 采用精确闹钟唤醒并在系统唤醒窗口内直接完成下载与换壁纸，平时**零后台进程、零周期轮询**，无铃声无通知打扰 |
+| 🖼️ **默认只换桌面** | 默认仅更新桌面壁纸，不覆盖你精心设置的锁屏（也可手动选「桌面与锁屏」或「仅锁屏」） |
+| 🌏 **中文精选内容** | 接口锁定 `mkt=zh-CN`，稳定返回中国区中文标题、版权说明与 `ZH-CN` 每日竖版图，国内 `cn.bing.com` 直连 |
+| 🖼️ **16 天画廊 + 一键回今日** | 合并最近 16 天精选图库横滑预览；换过旧图后点一下「回到今日最新壁纸」即可立即切回今日第 1 张 |
+| 🔒 **隐私与轻量** | MIT 开源、不申请任何相册/存储读取权限、静态壁纸写入（支持 Material You 自动取色），断网也能用缓存换图 |
 
-## 权限说明（极其精简）
+## ⬇️ 下载与安装
 
-App 自身声明 5 个权限（均无需敏感数据授权）：
+1. 前往 [**Releases 页面**](https://github.com/Chaniug/BingDaily/releases/latest) 下载最新的 `BingDaily-vX.Y.Z.apk` 并安装。
+2. **签名与覆盖升级**：配置了正式签名 Secrets 后，Release 构建使用同一正式证书签名，后续版本可直接覆盖安装。若跨来源混装（例如把官方 Release 包换成自己电脑编译的 Debug 签名包），签名不同会被系统拦截，需先卸载旧版再安装。
+3. 系统要求：Android 8.0（API 26）及以上。
+
+<details>
+<summary><b>📚 为什么能拿到「原生真竖屏」？（接口实测依据）</b></summary>
+
+必应网页版常用接口默认下发的是横屏图（`1920×1080`），直接设为手机壁纸会被迫拉伸或大幅裁切。本应用实测验证的结论：
+
+1. **元数据接口**：`https://cn.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=zh-CN&setlang=zh-Hans`
+   - 单页 `n` 上限为 8；额外请求 `idx=8&n=8` 可再取第 9~16 天，两页合并去重即得最近 16 天图库。
+   - 显式携带 `mkt=zh-CN&setlang=zh-Hans`，确保不受网络出口地区或系统语言漂移影响，稳定下发中文文案与 `ZH-CN` 图片。
+2. **官方原生竖版后缀**：把返回的 `urlbase`（如 `/th?id=OHR.xxx_ZH-CNxxxx`）直接拼接 `_1080x1920.jpg`，即可拿到必应官方专为移动端构图的原生竖版图（更高清竖版后缀如 `_1440x2560` 经实测不存在）。
+3. **双重回退兜底**：
+   - 线上兜底：若某日竖版意外 404，自动回退 `_UHD.jpg` 高清原图按比例本地裁切。
+   - 离线兜底：下载过的原图缓存在应用私有目录（上限 40 张自动清理），断网时也能用缓存图换新。
+
+</details>
+
+<details>
+<summary><b>🔐 极简权限说明与国产 ROM（荣耀 / 华为 / 小米等）定时指南</b></summary>
+
+App 自身仅声明 5 个权限：
 
 | 权限 | 用途 |
-|---|---|
+| :--- | :--- |
 | `INTERNET` | 请求必应元数据与下载壁纸原图 |
-| `ACCESS_NETWORK_STATE` | 配合 WorkManager 判断网络连接与「仅 Wi-Fi 下载」约束 |
-| `SET_WALLPAPER` | 调用系统接口设置桌面/锁屏静态壁纸（normal 级，自动授予） |
-| `SCHEDULE_EXACT_ALARM` | 每天按设定时间准点唤醒换壁纸（未授予时自动降级，不闪退） |
-| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | 设置页一键请求加入电池优化白名单，降低后台冻结概率 |
+| `ACCESS_NETWORK_STATE` | 判断网络状态与执行「仅 Wi-Fi 下载」约束 |
+| `SET_WALLPAPER` | 调用系统接口设置静态壁纸（normal 级，安装自动授予） |
+| `SCHEDULE_EXACT_ALARM` | 每天按设定时间准点唤醒换壁纸（未授予时自动降级唤醒，不闪退） |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | 设置页一键请求加入电池优化白名单 |
 
-> 注：经 APK 合并清单实测，WorkManager 与 AndroidX 会自动追加合并 `RECEIVE_BOOT_COMPLETED`（重启后恢复定时任务）、`WAKE_LOCK`、`FOREGROUND_SERVICE` 及一个应用私有的动态广播签名权限（`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`）。日常换壁纸在几秒内完成，走普通后台执行，不会挂常驻前台通知。本应用**不需要任何相册/存储读取权限**，图片只存在应用私有目录中。
+> WorkManager 与 AndroidX 会自动合并 `RECEIVE_BOOT_COMPLETED`（开机恢复闹钟）等系统组件权限；日常换壁纸在几秒内完成，**不挂常驻前台通知**。
 
-## 下载与安装
+**⚠️ 国产 ROM 用户实测建议（尤其荣耀 MagicOS）：**
 
-- **直接体验**：从 Releases 下载 `BingDaily-vX.Y.Z.apk` 安装即可。
-- **自行构建**：见下方构建命令，Windows PowerShell 使用 `.\gradlew.bat`，macOS/Linux 使用 `./gradlew`。
-- **覆盖安装签名提示**：GitHub Release 在未配置正式签名 secrets 时默认用调试证书签名；如果你先用这份 APK 安装、之后又想换成本机 Android Studio 直接编译的 Debug 包覆盖，若提示「签名不一致」，先卸载旧版再安装即可（App 不存重要数据，设置项重装后重选一次即可）。
+部分厂商（如荣耀）系统「应用启动管理」默认为「自动管理」，会在退后台后**强行停止（Force Stop）**应用并注销已排的闹钟——即使开了电池白名单和精确闹钟权限也防不住。想让后台到点稳定触发：
 
-## 本地构建（门禁建议分开单跑）
+1. 打开系统的**「应用启动管理」**（或手机管家 → 应用启动管理），找到「必应每日壁纸」；
+2. 将其从「自动管理」切换为**「手动管理」**，勾选**「允许自启动」**和**「允许后台活动」**即可（无需开关联启动）；
+3. 在 App「设置」页开启**精确闹钟权限**和**电池优化无限制**（点卡片按钮一键跳转）。
 
-环境要求：**JDK 17**、Android SDK Platform 35（本地 `local.properties` 配置 `sdk.dir` 或设置环境变量 `ANDROID_HOME`）。
+**使用小贴士**：完成上述设置后，日常从最近任务**上滑清掉后台不影响定时**（到点闹钟会自己冷启动拉起应用，更省内存）；但**请避免在系统应用详情页手动点「强行停止」按钮**——系统强停会注销闹钟，需手动打开一次 App 才会恢复。
+
+</details>
+
+<details>
+<summary><b>🛠️ 本地构建（JDK 17 ~ 25，SDK Platform 37）</b></summary>
+
+技术栈：Kotlin 2.5.0 · AGP 9.5.3 · Gradle 9.9.4 · Jetpack Compose (Material 3) · DataStore · Coil · OkHttp。
+
+环境要求：**JDK 17 / 21**（CI 使用 JDK 17，本地 JDK 25 亦实测通过），Android SDK **Platform 37**。请在 `local.properties` 配置 `sdk.dir` 或设置环境变量 `ANDROID_HOME`。
 
 ```bash
-# 1. 编译打包 Debug APK
-./gradlew :app:assembleDebug
-
-# 2. 单元测试（解析、回退下载 MockWebServer、裁切算法、调度与补偿算法）
-./gradlew :app:testDebugUnitTest
-
-# 3. Lint 静态检查
-./gradlew :app:lintDebug
+# Windows PowerShell 请用 .\gradlew.bat，macOS / Linux 用 ./gradlew
+./gradlew :app:assembleDebug        # 构建 Debug APK
+./gradlew :app:testDebugUnitTest    # 运行单元测试
+./gradlew :app:lintDebug            # 运行 Lint 检查
 ```
 
-国内网络拉取 Google / Maven Central 依赖较慢时，可在**本机全局** `~/.gradle/init.d/mirror.gradle` 中配置阿里云镜像。本工程开启了 `RepositoriesMode.FAIL_ON_PROJECT_REPOS`，因此镜像脚本必须写在 `settingsEvaluated` 里注入（不要写 `allprojects { repositories }`，否则会触发该限制导致构建失败）：
+**国内依赖拉取加速**：工程开启了 `RepositoriesMode.FAIL_ON_PROJECT_REPOS`，阿里云镜像请写在**本机全局** `~/.gradle/init.d/mirror.gradle` 的 `settingsEvaluated` 中注入：
 
 ```groovy
 settingsEvaluated { settings ->
@@ -80,63 +119,47 @@ settingsEvaluated { settings ->
         maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
         maven { url 'https://maven.aliyun.com/repository/google' }
         maven { url 'https://maven.aliyun.com/repository/public' }
-        google()
-        mavenCentral()
-        gradlePluginPortal()
     }
     settings.dependencyResolutionManagement.repositories {
         maven { url 'https://maven.aliyun.com/repository/google' }
         maven { url 'https://maven.aliyun.com/repository/public' }
-        google()
-        mavenCentral()
     }
 }
 ```
 
-## GitHub Actions 自动构建与发版
+</details>
 
-仓库内置两条独立 Workflow：
+<details>
+<summary><b>⚙️ GitHub Actions 自动构建、正式签名与二次开发</b></summary>
 
-- `.github/workflows/ci.yml`：push / PR 触发，拆分为 `assembleDebug`、`testDebugUnitTest`、`lintDebug` 三个独立 Job 并行运行。
-- `.github/workflows/release.yml`（名为 **Build APK / Release**）：支持**两种触发方式**：
-  1. **手动构建安装包**：在 GitHub 仓库 **Actions** 页面选择 `Build APK / Release` → 点击 **Run workflow**。跑完后在该次运行详情页底部的 **Artifacts** 区域即可下载 `BingDaily-<分支名>.zip`（解压就是可直装 APK）。
-  2. **打 tag 正式发版**：推送 `v*` 格式的 tag（如 `v1.0.0`）→ 自动跑单元测试 → 打包 APK → 除了上传到 Artifacts，还会用官方 `gh` CLI 自动创建 **GitHub Release** 并上传 APK（长期有效、免登录即可下载）。
+**自动构建与发版**：
 
-**配置正式签名（可选但推荐）**：
+- `ci.yml`：push / PR 到 `main`、`dev` 自动并行运行 `assembleDebug`、`testDebugUnitTest`、`lintDebug` 三项检查。
+- `release.yml`（Build APK / Release）支持两种方式：
+  - **手动构建**：Actions → Build APK / Release → Run workflow，运行完成后在详情页底部下载 Artifact zip（解压即可安装）。
+  - **打 tag 正式发版**：推送 `v*` 标签（如 `git tag v1.1.0 && git push origin v1.1.0`）→ 自动跑单测、用正式密钥签名，并自动创建 GitHub Release（附带更新亮点、安装提示、APK 文件大小与 SHA-256 校验值）。
 
-如果不配任何 secrets，Release 工作流也会用 Debug 签名打包 `release` APK（**可直接安装使用**，方便个人自用）。如果要长期稳定覆盖升级（避免换签名冲突），建议配置以下 4 个仓库 Secrets：
+**配置正式签名（仓库已配置时可跳过）**：
 
-1. 本地生成 keystore（妥善保存，千万别丢）：
-   ```bash
-   keytool -genkeypair -v -keystore bingdaily-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias bingdaily
-   ```
-2. 把 keystore 转成 Base64：
-   - macOS/Linux：`base64 -w 0 bingdaily-release.jks`（macOS 用 `base64 -i bingdaily-release.jks`）
-   - PowerShell：`[Convert]::ToBase64String([IO.File]::ReadAllBytes("bingdaily-release.jks"))`
-3. 在 GitHub 仓库 **Settings → Secrets and variables → Actions** 添加：
-   - `KEYSTORE_BASE64`：上面输出的 Base64 字符串
-   - `KEYSTORE_PASSWORD`：keystore 密码
-   - `KEY_ALIAS`：`bingdaily`
-   - `KEY_PASSWORD`：key 密码
+在 GitHub 仓库 **Settings → Secrets and variables → Actions** 配置以下 4 个 Secrets（不配时会退回 Debug 签名以便安装）：
 
-之后执行 `git tag v1.0.0 && git push origin v1.0.0` 即可自动发版。本地打签名包也可以直接设置环境变量 `BINGDAILY_KEYSTORE_PATH`、`BINGDAILY_KEYSTORE_PASSWORD`、`BINGDAILY_KEY_ALIAS`、`BINGDAILY_KEY_PASSWORD` 后运行 `./gradlew :app:assembleRelease`。
+| Secret 名称 | 内容 |
+| :--- | :--- |
+| `KEYSTORE_BASE64` | `.jks` 文件的 Base64 编码（PowerShell：`[Convert]::ToBase64String([IO.File]::ReadAllBytes("bingdaily-release.jks"))`） |
+| `KEYSTORE_PASSWORD` | 密钥库密码 |
+| `KEY_ALIAS` | 密钥别名（如 `bingdaily`） |
+| `KEY_PASSWORD` | 密钥密码 |
 
-## 自定义包名 / 仓库地址
+本地打正式签名包也可直接设置环境变量后执行 `./gradlew :app:assembleRelease`：`BINGDAILY_KEYSTORE_PATH`、`BINGDAILY_KEYSTORE_PASSWORD`、`BINGDAILY_KEY_ALIAS`、`BINGDAILY_KEY_PASSWORD`（未设置时 release 默认使用 debug 签名）。
 
-- 默认 `applicationId` 与 `namespace` 为 `io.github.chaniug.bingdaily`。如果推到你自己的账号，建议在 `app/build.gradle.kts` 中修改 `namespace` 和 `applicationId`（保持 `namespace` 与 Kotlin 源码 `package` 一致，或全局替换目录名）。
-- LICENSE 中的版权人默认写的是 `Chaniug`，可按需修改。
+**二次开发自定义**：默认 `applicationId` 与 `namespace` 为 `io.github.chaniug.bingdaily`，二次分发建议修改为你的包名（修改 `app/build.gradle.kts` 并保持 Kotlin 目录包名同步）。
 
-## 国产 ROM 使用建议
+</details>
 
-国产系统（荣耀 MagicOS、澎湃 OS / MIUI、ColorOS、OriginOS 等）默认会限制后台定时任务，建议安装后：
-1. 在 App「设置 → 后台准点与省电白名单」中，点击开启**精确闹钟权限**并将电池优化设为**无限制**。
-2. 系统「手机管家 → 应用启动管理」中找到「必应每日壁纸」→ 允许**自启动 / 后台活动**。
+## 📜 版权与许可
 
-即便不设置上述选项，App 的「闹钟降级唤醒 + 一次性补偿 + 打开 App 补偿」机制也会在联网后自动补换当天漏掉的壁纸，全程无周期后台轮询。
-
-## 版权声明
-
-- 本仓库**代码**以 [MIT License](LICENSE) 开源。
-- 壁纸图片来源于 Microsoft Bing 每日精选，**图片版权归微软及对应摄影师所有，不适用 MIT 协议**，仅供个人桌面与锁屏使用，请勿二次分发或商用。
-- 本仓库与构建产物**不内置任何 Bing 壁纸图片文件**（App 图标为代码绘制的矢量图形）。
+- 本仓库**代码**基于 [MIT License](LICENSE) 开源，附加声明见 [NOTICE](NOTICE)。
+- **壁纸图片版权归 Microsoft Bing 及对应摄影师所有**，不适用 MIT 协议，仅供个人壁纸使用；本仓库与安装包均不内置任何必应壁纸图片文件。
 - 本项目为非官方个人开源作品，与 Microsoft 无隶属或背书关系。
+
+<p align="center"><sub>如果这个小工具帮你每天省下挑壁纸的时间，欢迎点一颗 ⭐ Star 支持一下！</sub></p>
