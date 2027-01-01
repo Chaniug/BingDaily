@@ -17,28 +17,39 @@ android {
         versionName = "1.2.1"
     }
 
+    // 正式签名统一配置：存在 BINGDAILY_KEYSTORE_PATH 环境变量时，debug 与 release
+    // 均使用同一正式证书——本地日常用 debug 包快速装机（不打包 release），可直接覆盖
+    // 安装到手机上的正式签名版本，无需卸载；无环境变量时回退默认 debug 签名。
+    signingConfigs {
+        val ksPath = System.getenv("BINGDAILY_KEYSTORE_PATH")
+        if (!ksPath.isNullOrBlank()) {
+            create("releaseCustom") {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("BINGDAILY_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("BINGDAILY_KEY_ALIAS")
+                keyPassword = System.getenv("BINGDAILY_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (signingConfigs.names.contains("releaseCustom")) {
+                signingConfig = signingConfigs.getByName("releaseCustom")
+            }
+        }
         release {
-            // R8 全量混淆与资源收缩：GitHub Release 出包要求最小体积；
-            // 本地日常装机同样使用 release 构建（正式签名），小体积同样受益。
+            // R8 全量混淆与资源收缩：GitHub Release 出包要求最小体积（本地日常装机走 debug）。
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Allow local ./gradlew assembleRelease to produce an installable APK without extra setup.
-            // CI / production signing overrides this via environment variables (see README).
-            val ksPath = System.getenv("BINGDAILY_KEYSTORE_PATH")
-            if (!ksPath.isNullOrBlank()) {
-                signingConfig = signingConfigs.create("releaseCustom") {
-                    storeFile = file(ksPath)
-                    storePassword = System.getenv("BINGDAILY_KEYSTORE_PASSWORD")
-                    keyAlias = System.getenv("BINGDAILY_KEY_ALIAS")
-                    keyPassword = System.getenv("BINGDAILY_KEY_PASSWORD")
-                }
+            signingConfig = if (signingConfigs.names.contains("releaseCustom")) {
+                signingConfigs.getByName("releaseCustom")
             } else {
-                signingConfig = signingConfigs.getByName("debug")
+                signingConfigs.getByName("debug")
             }
         }
     }
