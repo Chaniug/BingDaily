@@ -1,5 +1,11 @@
 # 接力历史记录
 
+## 2027-01-01 · v1.2.0 出包完成
+
+- CI 修复两轮：先解决 `CatalogEntry` 可见性、`CacheStore` 包名、`applyFromBytes` 签名；再清理单元测试中的旧 import。`a0aa72a` 三项 CI 全绿。
+- 推送 `v1.2.0` tag，`release.yml` 自动跑单测、构建签名 APK 并发布 GitHub Release：`BingDaily-v1.2.0.apk`（16.69 MB，SHA-256 `419e1c91…3f6`）。
+- 更新本目录记忆、文档与接力状态。
+
 ## 2027-01-01 · 多图源与离线补偿修复（v1.2.0）
 
 - 用户反馈「00:15 断网、7 点联网后壁纸没换好」，定位为离线缓存写入 `lastAppliedDate` 堵死联网补换；修复并补回归测试。
