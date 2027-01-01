@@ -13,13 +13,16 @@ android {
         applicationId = "io.github.chaniug.bingdaily"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.2.1"
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 全量混淆与资源收缩：GitHub Release 出包要求最小体积；
+            // 本地日常装机同样使用 release 构建（正式签名），小体积同样受益。
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -47,6 +50,11 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    // 只保留 App 实际使用的语言资源，剔除 AndroidX/Compose 自带的几十种翻译
+    androidResources {
+        localeFilters += listOf("zh", "zh-rCN", "en")
     }
 
     packaging {
