@@ -46,4 +46,23 @@ object ImageHttp {
         }
         throw IOException("All image candidates failed", lastError)
     }
+
+    /**
+     * 通过 Range 请求只取图片头部（最多 256KB）并解析像素尺寸，用于在不下载整图的前提下
+     * 过滤低分辨率条目；服务器不支持 Range 或解析失败时返回 null。
+     */
+    fun probeDimensions(client: OkHttpClient, url: String): ImageSizeProbe.Dimensions? = try {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", USER_AGENT)
+            .header("Range", "bytes=0-262143")
+            .build()
+        client.newCall(request).execute().use { resp ->
+            if (!resp.isSuccessful) return null
+            val body = resp.body ?: return null
+            ImageSizeProbe.parse(body.bytes())
+        }
+    } catch (_: Exception) {
+        null
+    }
 }

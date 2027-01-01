@@ -47,11 +47,16 @@ object UnsplashCatalog {
         CatalogEntry("photo-1534796636912-3b95b3ab5986", "满天繁星", WallpaperCategories.UNSPLASH_COSMOS),
     )
 
+    /**
+     * 预览小图：预览卡约 358×330dp，900 宽足够覆盖 2.5~3x 密度屏且加载快。
+     * 下载大图：1.147 倍超采样（1440×3168 ≈ 1256×2760 × 1.147，比例与主流长屏一致），
+     * CropCalculator 裁切后到目标分辨率是纯缩小，杜绝 1080 时代 16%~44% 的放大发糊。
+     */
     fun previewUrl(id: String): String =
-        "$PREVIEW_HOST/$id?w=640&q=75&fm=jpg&fit=crop"
+        "$PREVIEW_HOST/$id?w=900&h=980&fit=crop&q=80&fm=jpg"
 
     fun portraitUrl(id: String): String =
-        "$PREVIEW_HOST/$id?w=1080&h=1920&fit=crop&q=85&fm=jpg"
+        "$PREVIEW_HOST/$id?w=1440&h=3168&fit=crop&q=88&fm=jpg"
 
     /** 按日期确定性轮换精选池，同一天结果稳定，跨天自然变化 */
     fun select(category: String = WallpaperCategories.ALL, limit: Int = 8, date: LocalDate = LocalDate.now()): List<WallpaperItem> {

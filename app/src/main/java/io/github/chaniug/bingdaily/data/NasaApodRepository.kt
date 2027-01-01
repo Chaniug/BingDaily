@@ -1,6 +1,9 @@
 package io.github.chaniug.bingdaily.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.json.JSONArray
@@ -63,6 +66,8 @@ object NasaApodParser {
 class NasaApodRepository(
     private val client: OkHttpClient = ImageHttp.defaultClient(),
     private val baseUrl: String = "https://science.nasa.gov/wp-json/wp/v2/apod-basic",
+    /** 探测到的图片最短边低于该值视为低清源图（上墙需放大 2 倍以上会明显发糊），直接从图库剔除 */
+    private val minEdge: Int = 1080,
 ) {
     suspend fun fetchRecent(limit: Int = 8): List<WallpaperItem> = withContext(Dispatchers.IO) {
         val count = limit.coerceIn(1, 20)
@@ -70,8 +75,23 @@ class NasaApodRepository(
         val body = String(ImageHttp.get(client, url), Charsets.UTF_8)
         val list = NasaApodParser.parse(body)
         if (list.isEmpty()) throw IOException("NASA APOD returned no images")
-        list
+        filterLowResolution(list).ifEmpty { list }
     }
+
+    /**
+     * APOD 的 hdurl 为原始档案图，分辨率参差（实测既有 5600px 高清，也有 864px 老图）。
+     * 用 Range 请求只拉图片头部探测尺寸，剔除最短边不足 [minEdge] 的条目；
+     * 探测失败（网络异常/Range 不支持/格式未知）时保守保留，避免误伤导致图库为空。
+     */
+    private suspend fun filterLowResolution(items: List<WallpaperItem>): List<WallpaperItem> =
+        coroutineScope {
+            items.map { item ->
+                async {
+                    val dims = ImageHttp.probeDimensions(client, item.downloadUrls.first())
+                    if (dims == null || dims.minEdge >= minEdge) item else null
+                }
+            }.awaitAll().filterNotNull()
+        }
 
     suspend fun download(item: WallpaperItem): DownloadedBytes = withContext(Dispatchers.IO) {
         ImageHttp.downloadFirstAvailable(client, item.downloadUrls)
