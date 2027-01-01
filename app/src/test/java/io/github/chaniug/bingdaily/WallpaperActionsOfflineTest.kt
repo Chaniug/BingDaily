@@ -2,7 +2,6 @@ package io.github.chaniug.bingdaily
 
 import io.github.chaniug.bingdaily.data.AppSettings
 import io.github.chaniug.bingdaily.data.AppSettingsStore
-import io.github.chaniug.bingdaily.data.CacheStore
 import io.github.chaniug.bingdaily.data.DownloadedBytes
 import io.github.chaniug.bingdaily.data.SourceId
 import io.github.chaniug.bingdaily.data.WallpaperCategories
