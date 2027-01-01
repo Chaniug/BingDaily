@@ -37,6 +37,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -82,7 +84,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import io.github.chaniug.bingdaily.R
 import io.github.chaniug.bingdaily.data.AppSettings
-import io.github.chaniug.bingdaily.data.BingImage
+import io.github.chaniug.bingdaily.data.SourceId
+import io.github.chaniug.bingdaily.data.WallpaperCategories
+import io.github.chaniug.bingdaily.data.WallpaperItem
 import io.github.chaniug.bingdaily.data.WallpaperTarget
 import io.github.chaniug.bingdaily.work.SchedulePlanner
 import kotlinx.coroutines.launch
@@ -192,6 +196,38 @@ private fun TodayScreen(state: MainUiState, viewModel: MainViewModel) {
         modifier = Modifier.fillMaxSize(),
     ) {
         item {
+            Text(stringResource(R.string.source_section), style = MaterialTheme.typography.titleSmall)
+        }
+
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(SourceId.entries.toList(), key = { it.name }) { src ->
+                    FilterChip(
+                        selected = state.activeSource == src,
+                        onClick = { viewModel.selectSource(src) },
+                        label = { Text(sourceLabel(src)) },
+                    )
+                }
+            }
+        }
+
+        // 约束：每日必应壁纸保持完整分类，不做细节拆分；仅其他图源显示细节分类
+        if (state.activeSource != SourceId.BING) {
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(WallpaperCategories.categoriesFor(state.activeSource), key = { it }) { cat ->
+                        FilterChip(
+                            selected = state.activeCategory == cat,
+                            onClick = { viewModel.selectCategory(state.activeSource, cat) },
+                            label = { Text(categoryLabel(cat)) },
+                            colors = FilterChipDefaults.filterChipColors(),
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
             Card(
                 shape = RoundedCornerShape(28.dp),
                 modifier = Modifier
@@ -201,7 +237,7 @@ private fun TodayScreen(state: MainUiState, viewModel: MainViewModel) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (selected != null) {
                         AsyncImage(
-                            model = selected.portraitUrl,
+                            model = selected.previewUrl,
                             contentDescription = selected.title,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
@@ -212,10 +248,10 @@ private fun TodayScreen(state: MainUiState, viewModel: MainViewModel) {
                             modifier = Modifier.align(Alignment.TopStart).padding(14.dp),
                         ) {
                             Text(
-                                text = if (selected == state.images.firstOrNull()) {
-                                    stringResource(R.string.today_badge) + " · " + selected.startDate
+                                text = if (selected == state.images.firstOrNull() && state.activeSource == SourceId.BING) {
+                                    stringResource(R.string.today_badge) + " · " + selected.date
                                 } else {
-                                    selected.startDate
+                                    selected.date
                                 },
                                 color = Color.White,
                                 style = MaterialTheme.typography.labelMedium,
@@ -307,7 +343,7 @@ private fun TodayScreen(state: MainUiState, viewModel: MainViewModel) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.recent_16_days), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.recent_gallery), style = MaterialTheme.typography.titleSmall)
                 TextButton(onClick = { viewModel.loadImages() }) {
                     Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
@@ -331,7 +367,7 @@ private fun TodayScreen(state: MainUiState, viewModel: MainViewModel) {
 }
 
 @Composable
-private fun ThumbnailItem(image: BingImage, selected: Boolean, onClick: () -> Unit) {
+private fun ThumbnailItem(image: WallpaperItem, selected: Boolean, onClick: () -> Unit) {
     val scale by animateFloatAsState(
         targetValue = if (selected) 1f else 0.94f,
         animationSpec = tween(durationMillis = 180),
@@ -351,12 +387,37 @@ private fun ThumbnailItem(image: BingImage, selected: Boolean, onClick: () -> Un
             .border(width = 2.5.dp, color = borderColor, shape = RoundedCornerShape(18.dp)),
     ) {
         AsyncImage(
-            model = image.portraitUrl,
+            model = image.previewUrl,
             contentDescription = image.title,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
     }
+}
+
+@Composable
+private fun sourceLabel(source: SourceId): String = when (source) {
+    SourceId.BING -> stringResource(R.string.source_bing)
+    SourceId.NASA -> stringResource(R.string.source_nasa)
+    SourceId.UNSPLASH -> stringResource(R.string.source_unsplash)
+}
+
+@Composable
+private fun categoryLabel(category: String): String = when (category) {
+    WallpaperCategories.ALL -> stringResource(R.string.category_all)
+    WallpaperCategories.NASA_NEBULA -> stringResource(R.string.cat_nebula)
+    WallpaperCategories.NASA_PLANET -> stringResource(R.string.cat_planet)
+    WallpaperCategories.NASA_METEOR -> stringResource(R.string.cat_meteor)
+    WallpaperCategories.NASA_LAUNCH -> stringResource(R.string.cat_launch)
+    WallpaperCategories.NASA_EARTH -> stringResource(R.string.cat_earth)
+    WallpaperCategories.NASA_OTHER -> stringResource(R.string.cat_other)
+    WallpaperCategories.UNSPLASH_LANDSCAPE -> stringResource(R.string.cat_landscape)
+    WallpaperCategories.UNSPLASH_FOREST -> stringResource(R.string.cat_forest)
+    WallpaperCategories.UNSPLASH_COSMOS -> stringResource(R.string.cat_cosmos)
+    WallpaperCategories.UNSPLASH_CITY -> stringResource(R.string.cat_city)
+    WallpaperCategories.UNSPLASH_WILDLIFE -> stringResource(R.string.cat_wildlife)
+    WallpaperCategories.UNSPLASH_OCEAN -> stringResource(R.string.cat_ocean)
+    else -> category
 }
 
 @Composable
@@ -483,6 +544,31 @@ private fun SettingsScreen(
                         checked = settings.randomMode,
                         onCheckedChange = { viewModel.setRandomMode(it) },
                     )
+                }
+            }
+        }
+
+        item {
+            Card(shape = RoundedCornerShape(24.dp)) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(stringResource(R.string.source_section), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        text = stringResource(R.string.current_source_summary, sourceLabel(settings.selectedSource)),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    if (settings.selectedSource != SourceId.BING) {
+                        Text(
+                            text = stringResource(R.string.current_category_summary, categoryLabel(state.activeCategory)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(R.string.source_bing_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

@@ -15,8 +15,8 @@
 </p>
 
 <p align="center">
-  A clean, battery-friendly, open-source Android app that sets Bing's official <b>native portrait</b> wallpapers automatically.<br/>
-  Home screen by default (never touches your lock screen) · Zero background polling · No ads, no tracking
+  A clean, battery-friendly, open-source Android app that sets Bing's official <b>native portrait</b> wallpapers automatically, with optional NASA Astronomy and Unsplash Picks sources.<br/>
+  Keyless &amp; fast in mainland China · Home screen by default · Zero background polling · No ads, no tracking
 </p>
 
 <p align="center">
@@ -46,7 +46,8 @@
 | ⏰ **On-time, zero polling** | Runs directly inside the exact-alarm wake-up window; no periodic background tasks, no resident service, no sound or notification spam |
 | 🖼️ **Home screen first** | Defaults to **Home screen only** so your personal lock screen wallpaper is never overwritten |
 | 🌏 **Chinese market feed** | Locks `mkt=zh-CN` via `cn.bing.com` for consistent `ZH-CN` images and Chinese descriptions |
-| 🖼️ **16-day gallery + quick reset** | Browse the last 16 days and apply selectively; one tap on "Back to today's latest" restores today's image |
+| 🛰️ **Multiple sources & categories** | Three keyless, China-reachable sources: Bing Daily, NASA APOD, and Unsplash Picks. **Bing Daily stays as one complete collection**; fine-grained categories apply only to the other sources, and auto change follows the active selection |
+| 🖼️ **16-day gallery + quick reset** | Browse the last 16 days and apply selectively; one tap on "Back to today's latest" restores the newest image of the active source |
 | 🔒 **Minimal & private** | MIT licensed, no photo/gallery permissions, static wallpaper API (`setStream`), offline rotation from cached originals |
 
 ## ⬇️ Download
@@ -99,4 +100,4 @@ Stack: Kotlin 2.5.0 · AGP 9.5.3 · Gradle 9.9.4 · Compose Material 3. Requires
 ## 📜 License & Copyright
 
 - Source code is released under the [MIT License](LICENSE) (see [NOTICE](NOTICE)).
-- Wallpaper images are copyrighted by Microsoft Bing and their photographers, **not** covered by MIT, for personal wallpaper use only. No images are bundled in this repo or APK. Unofficial project, not affiliated with Microsoft.
+- Wallpaper images come from Microsoft Bing, NASA APOD (photographer credits displayed in-app), and Unsplash (Unsplash License). They are **not** covered by MIT and are for personal wallpaper use only — see [NOTICE](NOTICE). No images are bundled in this repo or APK. Unofficial project, not affiliated with Microsoft.

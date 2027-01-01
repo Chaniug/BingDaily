@@ -28,6 +28,12 @@ enum class WallpaperTarget(val prefValue: String) {
     }
 }
 
+/** 自动换壁纸任务对设置的最小依赖，便于纯 JVM 单元测试 */
+interface AppSettingsStore {
+    suspend fun current(): AppSettings
+    suspend fun recordApplied(key: String, date: String)
+}
+
 data class AppSettings(
     val autoChangeEnabled: Boolean = false,
     val hour: Int = 7,
@@ -38,9 +44,19 @@ data class AppSettings(
     val verticalBias: Float = 0.5f,
     val lastAppliedKey: String = "",
     val lastAppliedDate: String = "",
-)
+    val selectedSource: SourceId = SourceId.BING,
+    val nasaCategory: String = WallpaperCategories.ALL,
+    val unsplashCategory: String = WallpaperCategories.ALL,
+) {
+    /** 必应始终为完整分类；其余图源各自记忆当前细节分类 */
+    fun categoryFor(source: SourceId): String = when (source) {
+        SourceId.BING -> WallpaperCategories.ALL
+        SourceId.NASA -> nasaCategory
+        SourceId.UNSPLASH -> unsplashCategory
+    }
+}
 
-class SettingsRepository(private val context: Context) {
+class SettingsRepository(private val context: Context) : AppSettingsStore {
     private object Keys {
         val AUTO_ENABLED = booleanPreferencesKey("auto_enabled")
         val HOUR = intPreferencesKey("hour")
@@ -51,6 +67,9 @@ class SettingsRepository(private val context: Context) {
         val VERTICAL_BIAS = floatPreferencesKey("vertical_bias")
         val LAST_KEY = stringPreferencesKey("last_applied_key")
         val LAST_DATE = stringPreferencesKey("last_applied_date")
+        val SELECTED_SOURCE = stringPreferencesKey("selected_source")
+        val NASA_CATEGORY = stringPreferencesKey("nasa_category")
+        val UNSPLASH_CATEGORY = stringPreferencesKey("unsplash_category")
     }
 
     val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
@@ -64,10 +83,17 @@ class SettingsRepository(private val context: Context) {
             verticalBias = prefs[Keys.VERTICAL_BIAS] ?: 0.5f,
             lastAppliedKey = prefs[Keys.LAST_KEY] ?: "",
             lastAppliedDate = prefs[Keys.LAST_DATE] ?: "",
+            selectedSource = SourceId.fromPref(prefs[Keys.SELECTED_SOURCE]),
+            nasaCategory = prefs[Keys.NASA_CATEGORY]
+                ?.takeIf { it in WallpaperCategories.categoriesFor(SourceId.NASA) }
+                ?: WallpaperCategories.ALL,
+            unsplashCategory = prefs[Keys.UNSPLASH_CATEGORY]
+                ?.takeIf { it in WallpaperCategories.categoriesFor(SourceId.UNSPLASH) }
+                ?: WallpaperCategories.ALL,
         )
     }
 
-    suspend fun current(): AppSettings = settingsFlow.first()
+    override suspend fun current(): AppSettings = settingsFlow.first()
 
     suspend fun setAutoEnabled(enabled: Boolean) {
         context.settingsDataStore.edit { it[Keys.AUTO_ENABLED] = enabled }
@@ -96,7 +122,24 @@ class SettingsRepository(private val context: Context) {
         context.settingsDataStore.edit { it[Keys.VERTICAL_BIAS] = bias }
     }
 
-    suspend fun recordApplied(key: String, date: String) {
+    suspend fun setSelectedSource(source: SourceId) {
+        context.settingsDataStore.edit { it[Keys.SELECTED_SOURCE] = source.prefValue }
+    }
+
+    suspend fun setCategory(source: SourceId, category: String) {
+        if (source == SourceId.BING) return // 每日必应壁纸保持完整分类，不接受细分
+        val allowed = WallpaperCategories.categoriesFor(source)
+        if (category !in allowed) return
+        context.settingsDataStore.edit {
+            when (source) {
+                SourceId.NASA -> it[Keys.NASA_CATEGORY] = category
+                SourceId.UNSPLASH -> it[Keys.UNSPLASH_CATEGORY] = category
+                SourceId.BING -> Unit
+            }
+        }
+    }
+
+    override suspend fun recordApplied(key: String, date: String) {
         context.settingsDataStore.edit {
             it[Keys.LAST_KEY] = key
             it[Keys.LAST_DATE] = date

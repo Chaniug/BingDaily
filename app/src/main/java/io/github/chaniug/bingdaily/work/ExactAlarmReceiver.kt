@@ -34,7 +34,7 @@ class ExactAlarmReceiver : BroadcastReceiver() {
                     ExactAlarmScheduler.scheduleNext(appContext, settings.hour, settings.minute)
                     // 2. 在 8 秒广播预算内直接执行换壁纸（今天已换过会自动跳过）
                     val outcome = withTimeoutOrNull(8_000L) {
-                        WallpaperActions(appContext).runAutoTask(AutoRunMode.SCHEDULED_ALARM)
+                        WallpaperActions.fromContext(appContext).runAutoTask(AutoRunMode.SCHEDULED_ALARM)
                     }
                     // 3. 超时未完成或返回需要重试时，才启用一次性补偿任务兜底
                     if (outcome == null || outcome == AutoTaskResult.RetryLater) {

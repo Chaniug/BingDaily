@@ -2,9 +2,13 @@ package io.github.chaniug.bingdaily.wallpaper
 
 import android.content.Context
 import io.github.chaniug.bingdaily.data.AppSettings
-import io.github.chaniug.bingdaily.data.BingImage
-import io.github.chaniug.bingdaily.data.BingRepository
+import io.github.chaniug.bingdaily.data.AppSettingsStore
+import io.github.chaniug.bingdaily.data.CacheStore
+import io.github.chaniug.bingdaily.data.DefaultCacheStore
 import io.github.chaniug.bingdaily.data.SettingsRepository
+import io.github.chaniug.bingdaily.data.SourceRouter
+import io.github.chaniug.bingdaily.data.WallpaperItem
+import io.github.chaniug.bingdaily.data.WallpaperSource
 import io.github.chaniug.bingdaily.work.SchedulePlanner
 import java.io.File
 import java.io.IOException
@@ -29,36 +33,48 @@ enum class AutoRunMode {
 }
 
 class WallpaperActions(
-    private val context: Context,
-    private val settingsRepo: SettingsRepository = SettingsRepository(context),
-    private val bingRepo: BingRepository = BingRepository(),
-    private val applier: WallpaperApplier = WallpaperApplier(context),
+    private val settingsRepo: AppSettingsStore,
+    private val source: WallpaperSource,
+    private val applier: WallpaperApplyEngine,
+    private val cacheStore: CacheStore,
+    private val todayProvider: () -> String = { SchedulePlanner.todayString() },
+    private val nowProvider: () -> LocalTime = { LocalTime.now(ZoneId.systemDefault()) },
 ) {
-    suspend fun applySpecific(image: BingImage) {
-        applyImage(image, settingsRepo.current(), SchedulePlanner.todayString())
+    companion object {
+        fun fromContext(context: Context): WallpaperActions = WallpaperActions(
+            settingsRepo = SettingsRepository(context),
+            source = SourceRouter(),
+            applier = WallpaperApplier(context),
+            cacheStore = DefaultCacheStore(context),
+        )
     }
 
-    /** 一键回到今日最新：拉取必应今日第 1 张并立即设为壁纸 */
-    suspend fun applyTodayLatest(): BingImage {
-        val todayImage = bingRepo.fetchRecent(1).firstOrNull()
-            ?: throw IOException("No Bing image available for today")
-        applySpecific(todayImage)
-        return todayImage
+    suspend fun applySpecific(item: WallpaperItem) {
+        applyItem(item, settingsRepo.current(), todayProvider())
+    }
+
+    /** 一键回到当前图源的最新（必应则为今日第 1 张）并立即设为壁纸 */
+    suspend fun applyTodayLatest(): WallpaperItem {
+        val settings = settingsRepo.current()
+        val latest = source.fetchPool(settings, limit = 1).firstOrNull()
+            ?: throw IOException("No wallpaper available")
+        applyItem(latest, settings, todayProvider())
+        return latest
     }
 
     /** 随机换一张；网络不可用时自动回退到本地已缓存的原图，保证离线也能换。返回应用后的标识。 */
     suspend fun randomAndApply(avoidKey: String? = null): String {
         val settings = settingsRepo.current()
         val exclude = avoidKey ?: settings.lastAppliedKey
-        val pool = runCatching { bingRepo.fetchRecent(16) }.getOrDefault(emptyList())
+        val pool = runCatching { source.fetchPool(settings, limit = 16) }.getOrDefault(emptyList())
         val candidates = pool.filter { it.key != exclude }.ifEmpty { pool }
         val chosen = candidates.randomOrNull()
         if (chosen != null) {
-            applyImage(chosen, settings, SchedulePlanner.todayString())
+            applyItem(chosen, settings, todayProvider())
             return chosen.key
         }
 
-        val cached = WallpaperCache.findOtherCachedFile(context, exclude)
+        val cached = cacheStore.findOtherCachedFile(exclude)
             ?: throw IOException("Offline and no cached wallpaper available")
         applier.applyFromFile(cached, settings.target, settings.verticalBias)
         return cached.nameWithoutExtension
@@ -66,7 +82,7 @@ class WallpaperActions(
 
     suspend fun runAutoTask(mode: AutoRunMode): AutoTaskResult {
         val settings = settingsRepo.current()
-        val today = SchedulePlanner.todayString()
+        val today = todayProvider()
 
         when (mode) {
             AutoRunMode.SCHEDULED_ALARM -> {
@@ -78,7 +94,7 @@ class WallpaperActions(
                 if (!SchedulePlanner.shouldCompensateToday(
                         lastAppliedDate = settings.lastAppliedDate,
                         today = today,
-                        nowLocalTime = LocalTime.now(ZoneId.systemDefault()),
+                        nowLocalTime = nowProvider(),
                         targetHour = settings.hour,
                         targetMinute = settings.minute,
                     )
@@ -90,31 +106,29 @@ class WallpaperActions(
         }
 
         return try {
-            val pool = bingRepo.fetchRecent(16)
+            val pool = source.fetchPool(settings, limit = 16)
             val chosen = if (settings.randomMode) {
                 pool.filter { it.key != settings.lastAppliedKey }.ifEmpty { pool }.randomOrNull()
             } else {
                 pool.firstOrNull()
             } ?: return AutoTaskResult.RetryLater
 
-            applyImage(chosen, settings, today)
+            applyItem(chosen, settings, today)
             AutoTaskResult.Success
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (_: Exception) {
-            // 网络失败时尝试用本地缓存换一张，避免当天完全断更
-            val cached: File? = WallpaperCache.findOtherCachedFile(context, settings.lastAppliedKey)
-            if (cached != null && settings.autoChangeEnabled) {
-                try {
-                    applier.applyFromFile(cached, settings.target, settings.verticalBias)
-                    settingsRepo.recordApplied(cached.nameWithoutExtension, today)
-                    AutoTaskResult.Success
-                } catch (_: Exception) {
-                    AutoTaskResult.RetryLater
+            // 离线缓存兜底只作临时展示：绝不写入 lastAppliedDate，否则当日联网后
+            // 会被 CATCH_UP / shouldCompensateToday 误判为「今天已换」而永久漏换真图。
+            if (settings.autoChangeEnabled) {
+                cacheStore.findOtherCachedFile(settings.lastAppliedKey)?.let { cached ->
+                    runCatching {
+                        applier.applyFromFile(cached, settings.target, settings.verticalBias)
+                    }
                 }
-            } else {
-                AutoTaskResult.RetryLater
             }
+            // 必须返回 RetryLater，让精确闹钟接收器排上带网络约束的一次性补偿任务
+            AutoTaskResult.RetryLater
         }
     }
 
@@ -124,8 +138,8 @@ class WallpaperActions(
         if (!settings.autoChangeEnabled) return false
         val need = SchedulePlanner.shouldCompensateToday(
             lastAppliedDate = settings.lastAppliedDate,
-            today = SchedulePlanner.todayString(),
-            nowLocalTime = LocalTime.now(ZoneId.systemDefault()),
+            today = todayProvider(),
+            nowLocalTime = nowProvider(),
             targetHour = settings.hour,
             targetMinute = settings.minute,
         )
@@ -133,14 +147,14 @@ class WallpaperActions(
         return runAutoTask(AutoRunMode.CATCH_UP) is AutoTaskResult.Success
     }
 
-    private suspend fun applyImage(image: BingImage, settings: AppSettings, date: String) {
-        val cachedFile = WallpaperCache.fileForKey(context, image.key)
+    private suspend fun applyItem(item: WallpaperItem, settings: AppSettings, date: String) {
+        val cachedFile = cacheStore.fileForKey(item.key)
         if (cachedFile.exists() && cachedFile.length() > 0L) {
             applier.applyFromFile(cachedFile, settings.target, settings.verticalBias)
         } else {
-            val downloaded = bingRepo.download(image.urlbase)
-            applier.applyFromBytes(image.key, downloaded.bytes, settings)
+            val downloaded = source.download(item)
+            applier.applyFromBytes(item.key, downloaded.bytes, settings)
         }
-        settingsRepo.recordApplied(image.key, date)
+        settingsRepo.recordApplied(item.key, date)
     }
 }

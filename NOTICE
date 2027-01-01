@@ -1,13 +1,31 @@
 BingDaily NOTICE
 ================
 
-Wallpaper images fetched by this application come from Microsoft Bing and are
-copyrighted by Microsoft and their respective photographers. They are NOT covered
-by the MIT License and are provided for personal wallpaper use only.
-This repository and its releases do NOT bundle any Bing wallpaper image files.
+Wallpaper images fetched by this application come from the following free,
+keyless sources and are NOT covered by the MIT License:
+
+1. Microsoft Bing Daily Wallpaper (cn.bing.com)
+   Copyright Microsoft and the respective photographers. Personal wallpaper
+   use only.
+2. NASA Astronomy Picture of the Day (science.nasa.gov / assets.science.nasa.gov)
+   NASA images are generally public domain, but many APOD submissions are
+   copyrighted by the credited photographer. Credit is displayed in the app.
+3. Unsplash Picks (images.unsplash.com)
+   Licensed under the Unsplash License (https://unsplash.com/license).
+   Source and license are displayed in the app.
+
+This repository and its releases do NOT bundle any wallpaper image files.
 
 ---
 
-本应用拉取的壁纸图片来源于 Microsoft Bing，版权归微软及对应摄影师所有，
-不适用本仓库的 MIT 开源许可，仅供个人桌面与锁屏壁纸使用。
-本代码仓库及 Release 安装包均不内置任何必应壁纸图片文件。
+本应用拉取的壁纸图片来自以下免费、免 Key 图源，均不适用本仓库的 MIT 开源许可：
+
+1. Microsoft Bing 每日精选（cn.bing.com）
+   版权归微软及对应摄影师所有，仅供个人壁纸使用。
+2. NASA 天文每日一图 APOD（science.nasa.gov / assets.science.nasa.gov）
+   NASA 自有影像通常属于公有领域，但部分投稿作品的版权归署名摄影师所有；
+   应用内会展示原作者署名。
+3. Unsplash 精选摄影（images.unsplash.com）
+   遵循 Unsplash License（https://unsplash.com/license），应用内展示来源与许可。
+
+本代码仓库及 Release 安装包均不内置任何壁纸图片文件。

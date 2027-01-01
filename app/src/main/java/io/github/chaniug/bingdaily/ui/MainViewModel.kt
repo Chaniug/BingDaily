@@ -7,9 +7,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.chaniug.bingdaily.R
 import io.github.chaniug.bingdaily.data.AppSettings
-import io.github.chaniug.bingdaily.data.BingImage
-import io.github.chaniug.bingdaily.data.BingRepository
 import io.github.chaniug.bingdaily.data.SettingsRepository
+import io.github.chaniug.bingdaily.data.SourceId
+import io.github.chaniug.bingdaily.data.SourceRouter
+import io.github.chaniug.bingdaily.data.WallpaperItem
 import io.github.chaniug.bingdaily.data.WallpaperTarget
 import io.github.chaniug.bingdaily.wallpaper.WallpaperActions
 import io.github.chaniug.bingdaily.work.ExactAlarmScheduler
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class UiMessage(
     val id: Long,
@@ -29,7 +31,7 @@ data class UiMessage(
 )
 
 data class MainUiState(
-    val images: List<BingImage> = emptyList(),
+    val images: List<WallpaperItem> = emptyList(),
     val selectedKey: String? = null,
     val loading: Boolean = false,
     val loadFailed: Boolean = false,
@@ -39,15 +41,19 @@ data class MainUiState(
     val batteryOptimizationIgnored: Boolean = true,
     val message: UiMessage? = null,
 ) {
-    val selectedImage: BingImage?
+    val selectedImage: WallpaperItem?
         get() = images.firstOrNull { it.key == selectedKey } ?: images.firstOrNull()
+
+    val activeSource: SourceId get() = settings.selectedSource
+    val activeCategory: String get() = settings.categoryFor(settings.selectedSource)
 }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val appContext = app.applicationContext
     private val settingsRepo = SettingsRepository(appContext)
-    private val bingRepo = BingRepository()
-    private val actions = WallpaperActions(appContext)
+    private val sourceRouter = SourceRouter()
+    private val actions = WallpaperActions.fromContext(appContext)
+    private val catchUpGuard = AtomicBoolean(false)
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
@@ -60,26 +66,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         loadImages()
         refreshReliabilityStatus()
-        // 后台定时任务错过时，打开应用做日期补偿并确保调度已同步
+        syncScheduleAndCatchUp()
+    }
+
+    /** 从系统设置页返回或回到前台时刷新权限状态、补齐调度并执行联网后的日期补偿 */
+    fun onAppResumed() {
+        refreshReliabilityStatus()
+        syncScheduleAndCatchUp()
+    }
+
+    private fun syncScheduleAndCatchUp() {
         viewModelScope.launch(Dispatchers.IO) {
             val s = settingsRepo.current()
             if (s.autoChangeEnabled) {
                 WorkScheduler.applySchedule(appContext, true, s.hour, s.minute, s.wifiOnly)
             }
-            val caughtUp = runCatching { actions.runStartupCatchUpIfNeeded() }.getOrDefault(false)
-            if (caughtUp) {
-                postMessage(R.string.msg_applied)
-            }
-        }
-    }
-
-    /** 从系统设置页返回或回到前台时刷新权限状态，并补齐精确闹钟排程 */
-    fun onAppResumed() {
-        refreshReliabilityStatus()
-        viewModelScope.launch(Dispatchers.IO) {
-            val s = settingsRepo.current()
-            if (s.autoChangeEnabled) {
-                ExactAlarmScheduler.scheduleNext(appContext, s.hour, s.minute)
+            if (!catchUpGuard.compareAndSet(false, true)) return@launch
+            try {
+                val caughtUp = runCatching { actions.runStartupCatchUpIfNeeded() }.getOrDefault(false)
+                if (caughtUp) {
+                    postMessage(R.string.msg_applied)
+                    loadImages()
+                }
+            } finally {
+                catchUpGuard.set(false)
             }
         }
     }
@@ -99,8 +109,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun applyTodayLatest() {
         runApplying {
-            val todayImage = actions.applyTodayLatest()
-            _uiState.update { st -> st.copy(selectedKey = todayImage.key) }
+            val latest = actions.applyTodayLatest()
+            _uiState.update { st -> st.copy(selectedKey = latest.key) }
             postMessage(R.string.msg_applied)
         }
     }
@@ -110,7 +120,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true, loadFailed = false) }
             try {
-                val list = bingRepo.fetchRecent(16)
+                val settings = settingsRepo.current()
+                val list = sourceRouter.fetchPool(settings, limit = 16)
                 _uiState.update { st ->
                     val keepSelection = st.selectedKey != null && list.any { it.key == st.selectedKey }
                     st.copy(
@@ -130,6 +141,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _uiState.update { it.copy(selectedKey = key) }
     }
 
+    fun selectSource(source: SourceId) {
+        if (_uiState.value.activeSource == source) return
+        viewModelScope.launch {
+            settingsRepo.setSelectedSource(source)
+            _uiState.update { it.copy(images = emptyList(), selectedKey = null) }
+            loadImages()
+        }
+    }
+
+    fun selectCategory(source: SourceId, category: String) {
+        if (source == SourceId.BING) return // 每日必应壁纸始终完整分类，不细分
+        if (_uiState.value.settings.categoryFor(source) == category) return
+        viewModelScope.launch {
+            settingsRepo.setCategory(source, category)
+            _uiState.update { it.copy(images = emptyList(), selectedKey = null) }
+            loadImages()
+        }
+    }
+
     fun applySelected() {
         val target = _uiState.value.selectedImage
         if (target == null) {
@@ -146,7 +176,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val exclude = _uiState.value.selectedKey ?: _uiState.value.settings.lastAppliedKey
         runApplying {
             val newKey = actions.randomAndApply(avoidKey = exclude)
-            // 若随机到的是列表中的图，同步预览选中态
             _uiState.update { st ->
                 val matched = st.images.firstOrNull { it.key == newKey }
                 if (matched != null) st.copy(selectedKey = matched.key) else st

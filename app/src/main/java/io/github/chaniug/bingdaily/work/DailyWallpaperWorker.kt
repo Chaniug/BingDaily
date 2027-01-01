@@ -15,7 +15,7 @@ class DailyWallpaperWorker(
     override suspend fun doWork(): Result {
         val force = inputData.getBoolean(KEY_FORCE, false)
         val mode = if (force) AutoRunMode.FORCE else AutoRunMode.CATCH_UP
-        val actions = WallpaperActions(applicationContext)
+        val actions = WallpaperActions.fromContext(applicationContext)
         return when (actions.runAutoTask(mode = mode)) {
             AutoTaskResult.Success,
             AutoTaskResult.SkippedAlreadyApplied -> Result.success()

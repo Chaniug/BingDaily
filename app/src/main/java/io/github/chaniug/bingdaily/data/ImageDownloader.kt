@@ -3,9 +3,7 @@ package io.github.chaniug.bingdaily.data
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 
 data class DownloadedBytes(
     val bytes: ByteArray,
@@ -18,10 +16,7 @@ class BingRepository(
     private val host: String = BingUrls.DEFAULT_HOST,
 ) {
     companion object {
-        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .build()
+        fun defaultClient(): OkHttpClient = ImageHttp.defaultClient()
     }
 
     /** 拉取最近最多 16 天的 Bing 精选（分页 idx=0 与 idx=8 各 8 条，合并去重） */
@@ -52,36 +47,10 @@ class BingRepository(
         downloadFromUrls(BingUrls.candidates(urlbase, host))
     }
 
-    internal fun downloadFromUrls(urls: List<String>): DownloadedBytes {
-        var lastError: Exception? = null
-        urls.forEachIndexed { index, url ->
-            try {
-                val bytes = executeGet(url)
-                if (bytes.isNotEmpty()) {
-                    return DownloadedBytes(bytes = bytes, url = url, usedFallback = index > 0)
-                }
-            } catch (e: Exception) {
-                lastError = e
-            }
-        }
-        throw IOException("All image candidates failed", lastError)
-    }
+    internal fun downloadFromUrls(urls: List<String>): DownloadedBytes =
+        ImageHttp.downloadFirstAvailable(client, urls)
 
     private fun getJson(url: String): List<BingImage> {
-        return BingParser.parse(String(executeGet(url), Charsets.UTF_8))
-    }
-
-    private fun executeGet(url: String): ByteArray {
-        val request = Request.Builder()
-            .url(url)
-            .header("User-Agent", "BingDaily-Android/1.0 (personal wallpaper client)")
-            .build()
-        client.newCall(request).execute().use { resp ->
-            if (!resp.isSuccessful) {
-                throw IOException("HTTP ${resp.code} for $url")
-            }
-            val body = resp.body ?: throw IOException("Empty response body")
-            return body.bytes()
-        }
+        return BingParser.parse(String(ImageHttp.get(client, url), Charsets.UTF_8))
     }
 }

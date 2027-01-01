@@ -48,7 +48,8 @@ object WorkScheduler {
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(
             CATCH_UP_WORK,
-            ExistingWorkPolicy.KEEP,
+            // 用 REPLACE 避免旧的挂起/失败补偿任务占坑，确保断网恢复后能重新排上
+            ExistingWorkPolicy.REPLACE,
             request,
         )
     }

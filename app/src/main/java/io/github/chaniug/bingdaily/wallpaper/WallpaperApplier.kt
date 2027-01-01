@@ -16,6 +16,18 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.security.MessageDigest
 
+/** 缓存访问接口，便于纯 JVM 单元测试替换 */
+interface CacheStore {
+    fun fileForKey(key: String): File
+    fun findOtherCachedFile(excludeKey: String): File?
+}
+
+class DefaultCacheStore(private val context: Context) : CacheStore {
+    override fun fileForKey(key: String): File = WallpaperCache.fileForKey(context, key)
+    override fun findOtherCachedFile(excludeKey: String): File? =
+        WallpaperCache.findOtherCachedFile(context, excludeKey)
+}
+
 object WallpaperCache {
     private const val CACHE_DIR_NAME = "bing_cache"
     private const val MAX_CACHED_FILES = 40
@@ -58,9 +70,14 @@ object WallpaperCache {
     }
 }
 
-class WallpaperApplier(private val context: Context) {
+interface WallpaperApplyEngine {
+    suspend fun applyFromBytes(key: String, rawBytes: ByteArray, settings: AppSettings): File
+    suspend fun applyFromFile(imageFile: File, target: WallpaperTarget, verticalBias: Float)
+}
 
-    suspend fun applyFromBytes(
+class WallpaperApplier(private val context: Context) : WallpaperApplyEngine {
+
+    override suspend fun applyFromBytes(
         key: String,
         rawBytes: ByteArray,
         settings: AppSettings,
@@ -81,7 +98,7 @@ class WallpaperApplier(private val context: Context) {
         }
     }
 
-    suspend fun applyFromFile(
+    override suspend fun applyFromFile(
         imageFile: File,
         target: WallpaperTarget,
         verticalBias: Float,
