@@ -5,7 +5,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.time.LocalDate
 
-private data class CatalogEntry(
+data class CatalogEntry(
     val id: String,
     val title: String,
     val category: String,

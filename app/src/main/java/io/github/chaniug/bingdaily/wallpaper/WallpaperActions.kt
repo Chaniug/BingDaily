@@ -3,8 +3,6 @@ package io.github.chaniug.bingdaily.wallpaper
 import android.content.Context
 import io.github.chaniug.bingdaily.data.AppSettings
 import io.github.chaniug.bingdaily.data.AppSettingsStore
-import io.github.chaniug.bingdaily.data.CacheStore
-import io.github.chaniug.bingdaily.data.DefaultCacheStore
 import io.github.chaniug.bingdaily.data.SettingsRepository
 import io.github.chaniug.bingdaily.data.SourceRouter
 import io.github.chaniug.bingdaily.data.WallpaperItem

@@ -11,6 +11,7 @@ import io.github.chaniug.bingdaily.data.WallpaperSource
 import io.github.chaniug.bingdaily.data.WallpaperTarget
 import io.github.chaniug.bingdaily.wallpaper.AutoRunMode
 import io.github.chaniug.bingdaily.wallpaper.AutoTaskResult
+import io.github.chaniug.bingdaily.wallpaper.CacheStore
 import io.github.chaniug.bingdaily.wallpaper.WallpaperActions
 import io.github.chaniug.bingdaily.wallpaper.WallpaperApplyEngine
 import kotlinx.coroutines.runBlocking

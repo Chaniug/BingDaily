@@ -81,21 +81,10 @@ class WallpaperApplier(private val context: Context) : WallpaperApplyEngine {
         key: String,
         rawBytes: ByteArray,
         settings: AppSettings,
-        saveToCache: Boolean = true,
     ): File = withContext(Dispatchers.IO) {
-        val sourceFile = if (saveToCache) {
-            WallpaperCache.saveOriginal(context, key, rawBytes)
-        } else {
-            val tmp = File(context.cacheDir, "apply_src_${System.currentTimeMillis()}.jpg")
-            FileOutputStream(tmp).use { it.write(rawBytes) }
-            tmp
-        }
-        try {
-            applyFromFile(sourceFile, settings.target, settings.verticalBias)
-            sourceFile
-        } finally {
-            if (!saveToCache) sourceFile.delete()
-        }
+        val sourceFile = WallpaperCache.saveOriginal(context, key, rawBytes)
+        applyFromFile(sourceFile, settings.target, settings.verticalBias)
+        sourceFile
     }
 
     override suspend fun applyFromFile(
