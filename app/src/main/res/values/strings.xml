@@ -5,7 +5,7 @@
     <string name="tab_settings">设置</string>
     <string name="set_wallpaper">设为壁纸</string>
     <string name="random_one">随机换一张</string>
-    <string name="refresh_list">刷新列表</string>
+    <string name="refresh_short">刷新</string>
     <string name="auto_change">每日自动更换</string>
     <string name="recent_16_days">最近 16 天精选</string>
     <string name="recent_gallery">精选图库</string>
@@ -60,7 +60,8 @@
     <string name="msg_apply_failed">设置失败：%1$s</string>
     <string name="msg_no_image">暂时没有可用图片</string>
     <string name="today_badge">今日精选</string>
-    <string name="apply_today_latest">回到今日最新壁纸</string>
+    <string name="apply_today_short">回到今日</string>
+    <string name="category_prefix">分类 · %1$s</string>
     <string name="reliability_section">后台准点与省电白名单</string>
     <string name="exact_alarm_title">精确闹钟权限</string>
     <string name="exact_alarm_on">已开启 · 将按设定时间准点唤醒</string>

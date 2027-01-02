@@ -7,6 +7,7 @@ import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -71,11 +73,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.core.net.toUri
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -202,10 +206,15 @@ private fun TodayScreen(state: MainUiState, viewModel: MainViewModel) {
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(SourceId.entries.toList(), key = { it.name }) { src ->
+                    val active = state.activeSource == src
                     FilterChip(
-                        selected = state.activeSource == src,
+                        selected = active,
                         onClick = { viewModel.selectSource(src) },
-                        label = { Text(sourceLabel(src)) },
+                        label = { Text(sourceLabel(src), fontWeight = if (active) FontWeight.Bold else null) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
                     )
                 }
             }
@@ -214,13 +223,23 @@ private fun TodayScreen(state: MainUiState, viewModel: MainViewModel) {
         // 约束：每日必应壁纸保持完整分类，不做细节拆分；仅其他图源显示细节分类
         if (state.activeSource != SourceId.BING) {
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.category_prefix, sourceLabel(state.activeSource)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(WallpaperCategories.categoriesFor(state.activeSource), key = { it }) { cat ->
                         FilterChip(
                             selected = state.activeCategory == cat,
                             onClick = { viewModel.selectCategory(state.activeSource, cat) },
-                            label = { Text(categoryLabel(cat)) },
-                            colors = FilterChipDefaults.filterChipColors(),
+                            label = { Text(categoryLabel(cat), style = MaterialTheme.typography.labelSmall) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            ),
                         )
                     }
                 }
@@ -232,7 +251,7 @@ private fun TodayScreen(state: MainUiState, viewModel: MainViewModel) {
                 shape = RoundedCornerShape(28.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(330.dp),
+                    .height(360.dp),
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (selected != null) {
@@ -242,6 +261,42 @@ private fun TodayScreen(state: MainUiState, viewModel: MainViewModel) {
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize(),
                         )
+                        // 底部渐变遮罩：标题与版权直接覆盖在图上，省一行高度、更沉浸
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(110.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        0f to Color.Transparent,
+                                        1f to Color.Black.copy(alpha = 0.62f),
+                                    )
+                                ),
+                        )
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                        ) {
+                            Text(
+                                text = selected.title,
+                                color = Color.White,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (!selected.copyright.isNullOrBlank()) {
+                                Text(
+                                    text = selected.copyright,
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                         Surface(
                             shape = RoundedCornerShape(50),
                             color = Color.Black.copy(alpha = 0.38f),
@@ -274,24 +329,6 @@ private fun TodayScreen(state: MainUiState, viewModel: MainViewModel) {
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = selected?.title ?: stringResource(R.string.loading),
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (!selected?.copyright.isNullOrBlank()) {
-                    Text(
-                        text = selected?.copyright.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-
-        item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
                     onClick = { viewModel.applySelected() },
@@ -317,19 +354,6 @@ private fun TodayScreen(state: MainUiState, viewModel: MainViewModel) {
         }
 
         item {
-            OutlinedButton(
-                onClick = { viewModel.applyTodayLatest() },
-                enabled = !state.applying,
-                modifier = Modifier.fillMaxWidth().height(46.dp),
-                shape = CircleShape,
-            ) {
-                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.apply_today_latest), style = MaterialTheme.typography.labelLarge)
-            }
-        }
-
-        item {
             AutoChangeSwitchCard(
                 settings = settings,
                 summary = summary,
@@ -344,10 +368,24 @@ private fun TodayScreen(state: MainUiState, viewModel: MainViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(stringResource(R.string.recent_gallery), style = MaterialTheme.typography.titleSmall)
-                TextButton(onClick = { viewModel.loadImages() }) {
-                    Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.refresh_list), style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                    TextButton(
+                        onClick = { viewModel.applyTodayLatest() },
+                        enabled = !state.applying,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Icon(Icons.Outlined.Today, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(3.dp))
+                        Text(stringResource(R.string.apply_today_short), style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = { viewModel.loadImages() },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(3.dp))
+                        Text(stringResource(R.string.refresh_short), style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
         }
@@ -381,7 +419,7 @@ private fun ThumbnailItem(image: WallpaperItem, selected: Boolean, onClick: () -
     Card(
         shape = RoundedCornerShape(18.dp),
         modifier = Modifier
-            .size(width = 86.dp, height = 150.dp)
+            .size(width = 92.dp, height = 162.dp)
             .graphicsLayer(scaleX = scale, scaleY = scale)
             .clickable(onClick = onClick)
             .border(width = 2.5.dp, color = borderColor, shape = RoundedCornerShape(18.dp)),
