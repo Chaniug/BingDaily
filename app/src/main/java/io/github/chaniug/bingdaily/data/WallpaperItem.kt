@@ -41,7 +41,9 @@ data class WallpaperItem(
             category = WallpaperCategories.ALL,
             previewUrl = image.portraitUrl,
             downloadUrls = BingUrls.candidates(image.urlbase),
-            tintUrl = image.portraitUrl.replace("_1080x1920", "_480x800"),
+            // Bing 官方 1080x1920 竖版仅 ~330KB 且与展示图完全一致，直接用它取色；
+            // 小尺寸缩略图（_480x800）为横版裁切，色板会偏移到暖色岩壁，反而失真
+            tintUrl = null,
         )
     }
 }
