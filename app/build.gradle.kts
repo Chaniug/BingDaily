@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.chaniug.bingdaily"
         minSdk = 26
         targetSdk = 37
-        versionCode = 4
-        versionName = "1.2.1"
+        versionCode = 5
+        versionName = "1.2.2"
     }
 
     // 正式签名统一配置：存在 BINGDAILY_KEYSTORE_PATH 环境变量时，debug 与 release
