@@ -99,6 +99,15 @@ import kotlinx.coroutines.launch
 @Composable
 fun BingDailyApp(viewModel: MainViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsState()
+    val themedScheme = state.paletteColors.applyToCurrentTheme(MaterialTheme.colorScheme)
+    MaterialTheme(colorScheme = themedScheme) {
+    BingDailyAppContent(state, viewModel)
+    }
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+private fun BingDailyAppContent(state: MainUiState, viewModel: MainViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 

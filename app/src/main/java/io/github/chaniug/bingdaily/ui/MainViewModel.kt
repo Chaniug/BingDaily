@@ -15,6 +15,8 @@ import io.github.chaniug.bingdaily.data.WallpaperTarget
 import io.github.chaniug.bingdaily.wallpaper.WallpaperActions
 import io.github.chaniug.bingdaily.work.ExactAlarmScheduler
 import io.github.chaniug.bingdaily.work.WorkScheduler
+import coil.imageLoader
+import coil.request.ImageRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,6 +41,7 @@ data class MainUiState(
     val settings: AppSettings = AppSettings(),
     val exactAlarmAllowed: Boolean = true,
     val batteryOptimizationIgnored: Boolean = true,
+    val paletteColors: WallpaperColors? = null,
     val message: UiMessage? = null,
 ) {
     val selectedImage: WallpaperItem?
@@ -57,6 +60,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _uiState = MutableStateFlow(MainUiState())
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
+    private var paletteJob: kotlinx.coroutines.Job? = null
+    private var paletteJobKey: String? = null
+
+    /** 当前选中图变化后重新取色（缓存命中时几乎瞬时）；失败回退默认主题 */
+    private fun refreshPaletteFor(item: WallpaperItem?) {
+        if (item == null) return
+        WallpaperPaletteCache.get(item.key)?.let { cached ->
+            _uiState.update { it.copy(paletteColors = cached) }
+            return
+        }
+        if (paletteJobKey == item.key && paletteJob?.isActive == true) return
+        paletteJob?.cancel()
+        paletteJobKey = item.key
+        paletteJob = viewModelScope.launch(Dispatchers.IO) {
+            val colors = extractWallpaperColors(
+                imageLoader = appContext.imageLoader,
+                requestFactory = { block -> ImageRequest.Builder(appContext).apply(block).build() },
+                url = item.previewUrl,
+            )
+            if (colors != null) {
+                WallpaperPaletteCache.put(item.key, colors)
+            }
+            // 只在用户仍停留在这张图时应用，避免快速滑动画廊时颜色闪烁
+            _uiState.update { st ->
+                if (st.selectedImage?.key == item.key) st.copy(paletteColors = colors ?: st.paletteColors) else st
+            }
+        }
+    }
 
     init {
         viewModelScope.launch {
@@ -111,6 +142,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         runApplying {
             val latest = actions.applyTodayLatest()
             _uiState.update { st -> st.copy(selectedKey = latest.key) }
+            refreshPaletteFor(_uiState.value.selectedImage)
             postMessage(R.string.msg_applied)
         }
     }
@@ -131,6 +163,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         selectedKey = if (keepSelection) st.selectedKey else list.firstOrNull()?.key,
                     )
                 }
+                refreshPaletteFor(_uiState.value.selectedImage)
             } catch (_: Exception) {
                 _uiState.update { it.copy(loading = false, loadFailed = it.images.isEmpty()) }
             }
@@ -139,6 +172,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun selectImage(key: String) {
         _uiState.update { it.copy(selectedKey = key) }
+        refreshPaletteFor(_uiState.value.selectedImage)
     }
 
     fun selectSource(source: SourceId) {
@@ -180,6 +214,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val matched = st.images.firstOrNull { it.key == newKey }
                 if (matched != null) st.copy(selectedKey = matched.key) else st
             }
+            refreshPaletteFor(_uiState.value.selectedImage)
             postMessage(R.string.msg_applied)
         }
     }
