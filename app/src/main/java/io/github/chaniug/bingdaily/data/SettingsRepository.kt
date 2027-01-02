@@ -70,6 +70,14 @@ class SettingsRepository(private val context: Context) : AppSettingsStore {
         val SELECTED_SOURCE = stringPreferencesKey("selected_source")
         val NASA_CATEGORY = stringPreferencesKey("nasa_category")
         val UNSPLASH_CATEGORY = stringPreferencesKey("unsplash_category")
+        val LAST_PALETTE = stringPreferencesKey("last_palette")
+    }
+
+    /** 上次取色结果持久化（"imageKey|accent|muted|dominant"，ARGB 十进制逗号分隔），启动首帧直接应用避免闪变 */
+    fun lastPaletteFlow(): Flow<String?> = context.settingsDataStore.data.map { it[Keys.LAST_PALETTE] }
+
+    suspend fun saveLastPalette(payload: String) {
+        context.settingsDataStore.edit { it[Keys.LAST_PALETTE] = payload }
     }
 
     val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->

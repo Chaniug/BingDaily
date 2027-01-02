@@ -17,10 +17,13 @@ import io.github.chaniug.bingdaily.work.ExactAlarmScheduler
 import io.github.chaniug.bingdaily.work.WorkScheduler
 import coil.imageLoader
 import coil.request.ImageRequest
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -74,13 +77,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         paletteJob?.cancel()
         paletteJobKey = item.key
         paletteJob = viewModelScope.launch(Dispatchers.IO) {
+            // 优先使用取色专用小图（~20KB），首帧后几百毫秒即可完成，避免长时间停留在过渡色
             val colors = extractWallpaperColors(
                 imageLoader = appContext.imageLoader,
                 requestFactory = { block -> ImageRequest.Builder(appContext).apply(block).build() },
-                url = item.previewUrl,
+                url = item.tintUrl ?: item.previewUrl,
             )
             if (colors != null) {
                 WallpaperPaletteCache.put(item.key, colors)
+                runCatching {
+                    settingsRepo.saveLastPalette(
+                        "${item.key}|${colors.accent.toArgb().toLong()},${colors.muted.toArgb().toLong()}," +
+                            "${colors.dominant.toArgb().toLong()}",
+                    )
+                }
             }
             // 只在用户仍停留在这张图时应用，避免快速滑动画廊时颜色闪烁
             _uiState.update { st ->
@@ -89,10 +99,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun parseSavedPalette(payload: String): WallpaperColors? = runCatching {
+        val parts = payload.split("|")
+        if (parts.size != 2) return null
+        val channels = parts[1].split(",").map { Color(it.trim().toLong().toInt()) }
+        if (channels.size != 3) return null
+        WallpaperColors(accent = channels[0], muted = channels[1], dominant = channels[2])
+            .also { WallpaperPaletteCache.put(parts[0], it) }
+    }.getOrNull()
+
     init {
         viewModelScope.launch {
             settingsRepo.settingsFlow.collect { settings ->
                 _uiState.update { it.copy(settings = settings) }
+            }
+        }
+        // 启动首帧直接应用上次取色，避免出现系统主题的闪变
+        viewModelScope.launch(Dispatchers.IO) {
+            val saved = runCatching { settingsRepo.lastPaletteFlow().firstOrNull() }.getOrNull()
+            val colors = saved?.let { parseSavedPalette(it) }
+            if (colors != null) {
+                _uiState.update { st -> if (st.paletteColors == null) st.copy(paletteColors = colors) else st }
             }
         }
         loadImages()

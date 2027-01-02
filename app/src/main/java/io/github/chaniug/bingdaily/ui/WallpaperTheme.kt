@@ -103,7 +103,7 @@ private fun Color.textOn(): Color = if (luminance() > 0.5f) Color(0xFF101418) el
 /**
  * 把取色结果应用到 Material 3 配色上：
  * - 强调色系（primary/secondaryContainer）明显跟随壁纸；
- * - 背景与卡片轻染主导色（浅色约 6%、深色约 10%），氛围跟随但不影响可读性；
+ * - 背景与卡片由强调色直接生成（浅色 = 主色混白 87%，深色 = 主色混深黑 90%），色相即壁纸色相；
  * - 文字色按对比度自动取黑/白。
  */
 fun WallpaperColors.applyTo(base: ColorScheme, darkTheme: Boolean): ColorScheme {
@@ -123,11 +123,13 @@ fun WallpaperColors.applyTo(base: ColorScheme, darkTheme: Boolean): ColorScheme 
     val onSecondaryContainer = if (darkTheme) containerBase.lightened(0.66f).textOn() else containerBase.darkened(0.45f).textOn()
 
     val surfaceTint = primary
-    val tint = if (darkTheme) 0.10f else 0.06f
-    val surface = base.surface.mixedWith(dominant, tint)
-    val surfaceLow = base.surfaceContainerLow.mixedWith(dominant, tint + 0.03f)
-    val surfaceContainer = base.surfaceContainer.mixedWith(dominant, tint + 0.02f)
-    val surfaceHigh = base.surfaceContainerHigh.mixedWith(dominant, tint)
+    // 背景由壁纸主色直接生成：浅色 = 主色混 87% 白，深色 = 主色混 90% 深蓝黑
+    val deepDark = Color(0xFF0A0D14)
+    val surface = if (darkTheme) accent.mixedWith(deepDark, 0.90f) else accent.mixedWith(Color.White, 0.87f)
+    val surfaceLow = if (darkTheme) accent.mixedWith(deepDark, 0.86f) else accent.mixedWith(Color.White, 0.82f)
+    val surfaceContainer = if (darkTheme) accent.mixedWith(deepDark, 0.84f) else accent.mixedWith(Color.White, 0.79f)
+    val surfaceHigh = if (darkTheme) accent.mixedWith(deepDark, 0.80f) else accent.mixedWith(Color.White, 0.74f)
+    val onSurface = if (darkTheme) Color(0xFFE3E7EF) else Color(0xFF161A22)
 
     return base.copy(
         primary = primary,
@@ -142,7 +144,8 @@ fun WallpaperColors.applyTo(base: ColorScheme, darkTheme: Boolean): ColorScheme 
         surfaceContainer = surfaceContainer,
         surfaceContainerHigh = surfaceHigh,
         background = surface,
-        onBackground = base.onSurface,
+        onBackground = onSurface,
+        onSurface = onSurface,
     )
 }
 

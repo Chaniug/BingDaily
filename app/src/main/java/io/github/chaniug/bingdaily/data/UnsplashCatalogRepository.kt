@@ -75,6 +75,7 @@ object UnsplashCatalog {
                 category = entry.category,
                 previewUrl = previewUrl(entry.id),
                 downloadUrls = listOf(portraitUrl(entry.id), previewUrl(entry.id)),
+                tintUrl = "$PREVIEW_HOST/${entry.id}?w=240&h=528&fit=crop&q=70&fm=jpg",
             )
         }
     }

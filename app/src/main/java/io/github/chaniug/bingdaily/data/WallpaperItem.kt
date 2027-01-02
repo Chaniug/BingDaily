@@ -27,6 +27,8 @@ data class WallpaperItem(
     val category: String = WallpaperCategories.ALL,
     val previewUrl: String,
     val downloadUrls: List<String>,
+    /** 取色专用小图（~20KB，让主题取色在首帧后几百毫秒内完成）；null 时用 previewUrl */
+    val tintUrl: String? = null,
 ) {
     companion object {
         fun fromBing(image: BingImage): WallpaperItem = WallpaperItem(
@@ -39,6 +41,7 @@ data class WallpaperItem(
             category = WallpaperCategories.ALL,
             previewUrl = image.portraitUrl,
             downloadUrls = BingUrls.candidates(image.urlbase),
+            tintUrl = image.portraitUrl.replace("_1080x1920", "_240x480"),
         )
     }
 }
