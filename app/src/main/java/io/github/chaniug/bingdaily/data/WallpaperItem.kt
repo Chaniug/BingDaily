@@ -41,7 +41,7 @@ data class WallpaperItem(
             category = WallpaperCategories.ALL,
             previewUrl = image.portraitUrl,
             downloadUrls = BingUrls.candidates(image.urlbase),
-            tintUrl = image.portraitUrl.replace("_1080x1920", "_240x480"),
+            tintUrl = image.portraitUrl.replace("_1080x1920", "_480x800"),
         )
     }
 }

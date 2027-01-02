@@ -77,11 +77,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         paletteJob?.cancel()
         paletteJobKey = item.key
         paletteJob = viewModelScope.launch(Dispatchers.IO) {
-            // 优先使用取色专用小图（~20KB），首帧后几百毫秒即可完成，避免长时间停留在过渡色
+            // 优先使用取色专用小图（~40KB）；失败回退预览图，保证任何源都能取到色
             val colors = extractWallpaperColors(
                 imageLoader = appContext.imageLoader,
                 requestFactory = { block -> ImageRequest.Builder(appContext).apply(block).build() },
                 url = item.tintUrl ?: item.previewUrl,
+            ) ?: extractWallpaperColors(
+                imageLoader = appContext.imageLoader,
+                requestFactory = { block -> ImageRequest.Builder(appContext).apply(block).build() },
+                url = item.previewUrl,
             )
             if (colors != null) {
                 WallpaperPaletteCache.put(item.key, colors)
